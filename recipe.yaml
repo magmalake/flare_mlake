@@ -49,10 +49,10 @@ source:
   # Keep these at the revisions pixi.toml pins (.github/check-versions.py
   # checks it; `shelf release` repins pixi.toml only).
   - git: https://github.com/magmalake/json_mlake.git
-    rev: af0329b8a8475f9f997b4de687a7dbd26741afe8
+    rev: 21ca86d7c2568068e9da8097851251d3c734b0be
     target_directory: _deps/json_mlake
   - git: https://github.com/magmalake/threads.mojo.git
-    rev: 215abd5c3fd47e38ef14b44fd32dceb6059c134f
+    rev: 281983554c4d88e84279ff67360b8a55f2f35d09
     target_directory: _deps/threads
 
 build:
