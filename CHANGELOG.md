@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Merges upstream flare v0.14.0, up from the revision 0.15.3 was built on.
+- Built with the Mojo 1.3.0 release instead of the nightly
+  1.3.0.dev2026120205. The package loads only in that compiler version.
+
 ### Fixed
 
 - `mmap` and `munmap` are declared in `flare.runtime.io_uring_driver` as
