@@ -61,7 +61,7 @@ def _read_until_terminator(mut s: TcpStream, max_ms: Int) raises -> String:
         var n = s.read(buf.unsafe_ptr(), 2048)
         if n > 0:
             acc += String(unsafe_from_utf8=Span[UInt8, _](buf)[0:n])
-            if "0\r\n\r\n" in acc:
+            if Bool(acc.find("0\r\n\r\n")):
                 return acc^
         else:
             break
@@ -130,11 +130,11 @@ def test_streaming_handler() raises:
 
     # Chunked framing present, no Content-Length.
     assert_true(
-        "Transfer-Encoding: chunked" in resp,
+        Bool(resp.find("Transfer-Encoding: chunked")),
         "expected chunked framing, got: " + resp,
     )
     assert_true(
-        "Content-Length" not in resp,
+        not Bool(resp.find("Content-Length")),
         "streamed response must not carry Content-Length",
     )
     # Split headers from body and de-chunk.

@@ -31,6 +31,7 @@ cd "$repo_root"
 #
 # v0.8 baseline (the parser surface re-exported by ``flare.http.proto``):
 SANS_IO_FILES=(
+    "flare/net/cstr.mojo"
     "flare/http/proto/__init__.mojo"
     "flare/http/cookie.mojo"
     "flare/http/form.mojo"
@@ -39,6 +40,7 @@ SANS_IO_FILES=(
     "flare/http/headers.mojo"
     "flare/http/header_view.mojo"
     "flare/http/header_phf.mojo"
+    "flare/ws/_sha1.mojo"
     "flare/ws/protocol.mojo"
     "flare/http/intern.mojo"
     "flare/http/simd_parsers.mojo"
@@ -46,10 +48,12 @@ SANS_IO_FILES=(
     "flare/http/hpack_huffman_simd.mojo"
     "flare/http/proto/huffman.mojo"
     "flare/http2/frame.mojo"
+    "flare/http2/_hpack_tags.mojo"
     "flare/http2/hpack.mojo"
     "flare/http2/state.mojo"
     "flare/http/proto/h2c_upgrade.mojo"
     "flare/http/proto/ascii.mojo"
+    "flare/http/_reactor/idle_deadline.mojo"
     "flare/quic/varint.mojo"
     "flare/quic/packet.mojo"
     "flare/quic/frame.mojo"
@@ -63,6 +67,16 @@ SANS_IO_FILES=(
     "flare/qpack/static_table.mojo"
     "flare/qpack/codec.mojo"
     "flare/http/_bufring_ledger.mojo"
+    "flare/http/_park_ledger.mojo"
+    "flare/http/_token_bucket.mojo"
+    "flare/pg/error.mojo"
+    "flare/pg/wire.mojo"
+    "flare/pg/scram.mojo"
+    "flare/pg/session.mojo"
+    "flare/pg/_pool_ledger.mojo"
+    "flare/redis/error.mojo"
+    "flare/redis/resp.mojo"
+    "flare/redis/session.mojo"
 )
 
 # Forbidden import patterns. Each matches both ``from flare.<X>`` /

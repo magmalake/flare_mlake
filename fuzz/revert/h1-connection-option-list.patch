@@ -1,0 +1,13 @@
+diff --git a/flare/http/_reactor/keepalive_scan.mojo b/flare/http/_reactor/keepalive_scan.mojo
+--- a/flare/http/_reactor/keepalive_scan.mojo
++++ b/flare/http/_reactor/keepalive_scan.mojo
+@@ -264,8 +264,5 @@
+         # No Connection header. RFC 9112: HTTP/1.1 is keep-alive
+         return is_http10
+-    var mask = _conn_token_mask(conn_hdr.as_bytes(), 0, conn_hdr.byte_length())
+-    if mask & 1 != 0:
+-        return True
+-    if is_http10 and mask & 2 == 0:
++    if is_http10 and conn_hdr != "keep-alive":
+         return True
+     return False

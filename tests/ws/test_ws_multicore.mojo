@@ -1,8 +1,8 @@
 """Smoke test for multi-worker :meth:`flare.ws.WsServer.serve(handler, num_workers=N)`.
 
 Forks a child running ``WsServer.serve(echo_handler, num_workers=4)``
-on a fixed loopback port, opens 4 concurrent ``WsClient`` echoes
-in a loop from the parent (one per round), and verifies the
+on an OS-assigned loopback port, opens 4 concurrent ``WsClient``
+echoes in a loop from the parent (one per round), and verifies the
 round-trip works end-to-end. The kernel hashes the new 4-tuples
 across the SO_REUSEPORT listener set, so the test exercises the
 fan-out path without needing per-worker observation.
@@ -47,8 +47,16 @@ def _echo(mut conn: WsConnection) raises:
 def test_ws_multicore_serve_4_workers_echo_round_trip() raises:
     """Spawn a 4-worker WsServer, drive 4 sequential WsClient echoes
     against it, and verify each round-trip."""
-    var port = UInt16(28491)
-    var srv = WsServer.bind(SocketAddr.localhost(port))
+    var srv = WsServer.bind(SocketAddr.localhost(0))
+    var port = srv.local_addr().port
+    # Drop the plain-bound listener before the fork. The child's
+    # ``serve(num_workers=4)`` rebinds this port with SO_REUSEPORT, and
+    # Linux refuses that while any socket without SO_REUSEPORT still holds
+    # the port. A parent copy left open across the fork makes the child's
+    # bind raise AddressInUse whenever it gets there first, and the
+    # client's connect then lands in a backlog nothing accepts. The cached
+    # ``local_addr`` above is what the child rebinds.
+    srv.close()
 
     var pid = fork()
     if pid == 0:

@@ -30,7 +30,7 @@ jobs:
       pull-requests: read
     with:
       classify-only: true
-      mojo-compiler: "==1.3.0.dev2026120205"
+      mojo-compiler: "==1.3.0"
 
   # rattler-build takes the package version from recipe.yaml, while
   # `shelf release` bumps and repins only shelf.toml and pixi.toml, so a
@@ -73,7 +73,7 @@ jobs:
           pixi exec rattler-build build \
             --recipe recipe.yaml \
             --output-dir ./out \
-            -c https://conda.modular.com/max-nightly \
+            -c https://conda.modular.com/max \
             -c conda-forge
 
       # rattler-build writes a usable channel (per-subdir repodata.json beside

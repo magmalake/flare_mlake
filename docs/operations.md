@@ -18,6 +18,12 @@ users.
 | Multi worker, shared listener (`EPOLLEXCLUSIVE`) | When you want a single accept queue and willing to tolerate a small p99.99 bump under skewed keep-alive. | `HttpServer.serve_shared_listener(...)` |
 | Multi listener | Same handler exposed on multiple addresses (IPv4 + IPv6, public + UDS, etc). | `HttpServer.bind([SocketAddr.localhost(80), ...])` |
 
+`serve(..., num_workers=N)` shuts the `bind()` listener down before the
+workers bind their own, so the port stays free even if a forked parent still
+holds a copy of the server. Data every worker should share (rows, rendered
+fragments) goes in a `SharedCache` field on the handler; see
+[`concurrency.md`](concurrency.md).
+
 Sizing rule of thumb: start with `num_workers =
 runtime.scheduler.physical_core_count()` and *do not* oversubscribe.
 flare is thread-per-core; SMT siblings hurt tail latency more than
@@ -153,6 +159,11 @@ auditing the buffering chain.
 | `keep_alive_idle_ms` | 60 s | Keep-alive-heavy clients (browsers) -- consider 120 s; CDN -- 300 s; never above 600 s. |
 | `max_connections` | 0 (unlimited) | Per-worker accept-path cap. Set it to bound the file-descriptor / connection-flood surface; at the cap the worker takes its listener out of the reactor, so it sleeps instead of spinning, and the surplus waits in the listen backlog until a slot frees and the listener is put back. With per-worker `SO_REUSEPORT` listeners the kernel assigns each connection to a worker, so one worker can be at its cap while another has room. |
 
+A busy keep-alive connection does not add one timer-wheel entry per request:
+it moves its idle deadline in place and re-arms the single entry only when
+that timer fires before the deadline, so the connection rate does not grow
+the timer table ([architecture.md](architecture.md#timer-wheel)).
+
 The corresponding HTTP/2 limits live on `Http2ServerConfig`:
 
 | Limit | Default | Notes |
@@ -174,7 +185,12 @@ The corresponding HTTP/2 limits live on `Http2ServerConfig`:
 - Memory: a flare worker steady-states around 30-80 MiB
   resident for HTTP/1.1 only; +30-50 MiB if `permessage-deflate`
   contexts are negotiated heavily (each `PermessageDeflateContext`
-  carries ~256 KiB of zlib state per connection).
+  carries ~256 KiB of zlib state per connection). Per-connection cost
+  scales with the connection count, not the worker count: measure it on
+  your own host with `pixi run --environment bench bench-conn-memory`
+  (resident KiB per held idle connection, cleartext and TLS) and
+  `bench-alloc-census` for allocator calls per request; see
+  [benchmark.md](benchmark.md#allocation-census-and-held-connection-memory).
 
 ## Failure modes and what to do
 

@@ -190,7 +190,16 @@ def g_utf8(r, m):
     return bytes(out[:m])
 
 
-CHUNK_CAP = 4096
+def mojo_const(path, name):
+    """`comptime NAME: Int = N` from a Mojo source, so a generator's
+    boundary follows the limit it probes."""
+    m = re.search(rf"^comptime {name}: Int = (\d+)$", (REPO / path).read_text(), re.M)
+    if not m:
+        raise SystemExit(f"difftest: {name} not found in {path}")
+    return int(m[1])
+
+
+CHUNK_CAP = mojo_const("flare/http/proto/chunked.mojo", "CHUNK_LINE_MAX")
 
 
 def _chunk_line(r, body, cuts, at):
@@ -244,6 +253,11 @@ H2_INVALID = [b"\x40\x01X\x01y", b"\x40\x0aconnection\x02hi", b"\x20", b"\x3f\xe
 H2_REGULAR = H2_VALID * 3 + H2_INVALID
 H2_FIELDS = H2_PSEUDO + H2_REGULAR
 H2_SIDS = [1, 1, 1, 3, 3, 5, 0, 2, 7, 255]
+# Dynamic table size updates at the limits: 40 and 64 hold one or two
+# `x: y` entries (34 octets each) and 40 cannot hold `te: trailers` (42), so
+# later insertions evict or empty the table (RFC 7541 §4.4); 4096 is the
+# cap and 4097 one over it.
+H2_SIZES = [b"\x3f\x09", b"\x3f\x21", b"\x3f\xe1\x1f", b"\x3f\xe2\x1f"]
 
 
 def _h2(ty, flags, sid, payload):
@@ -258,6 +272,8 @@ def _h2_block(r):
             r.shuffle(fs)
     else:
         fs = [r.choice(H2_FIELDS) for _ in range(r.randint(0, 4))]
+    if r.random() < 0.2:
+        fs.insert(0, r.choice(H2_SIZES))
     return b"".join(fs)
 
 
@@ -343,9 +359,164 @@ def g_h2(r, m):
     return bytes(out[:m])
 
 
-GENERATORS = {"bytes": g_bytes, "text": g_text, "hpack_int_decode": g_hpack_int_decode,
+def g_cstr(r, m):
+    """byte 0: bits 0-1 what an empty value means (% 3), bit 2 slice-derived,
+    bit 3 (empty only) the default TlsConfig().ca_bundle. Then a string of
+    every length up to 64 (around Mojo's inline-string capacity) or longer,
+    mostly text, with a NUL at the start, the end, inside, or alone."""
+    n = r.randint(0, 64) if r.random() < 0.85 else r.randint(65, m - 1)
+    out = bytearray()
+    while len(out) < n:
+        x = r.random()
+        out += (bytes([r.randrange(0x21, 0x7F)]) if x < 0.8 else
+                "\u00e9".encode() if x < 0.9 else "\u20ac".encode())
+    out = out[:n]
+    x = r.random()
+    if out and x < 0.15:
+        out[r.randrange(len(out))] = 0
+    elif x < 0.2:
+        out = bytearray([0]) + out
+    elif x < 0.25:
+        out += b"\x00"
+    elif x < 0.28:
+        out = bytearray(b"\x00")
+    return bytes([r.randrange(16)]) + bytes(out)
+
+
+def g_pg_frame(r, m):
+    """byte 0: max_len selector, byte 1: ncols selector, then one backend
+    message whose body is a DataRow (count, then length-prefixed cells, -1
+    for NULL), often with a wrong count, a bad length, or cut short."""
+    n = r.randrange(4)
+    body = bytearray(r.choice([n, n, n, n + 1, 0xFFFF]).to_bytes(2, "big"))
+    for _ in range(n):
+        k = r.choice([-1, 0, 1, 2, 3])
+        body += (k & 0xFFFFFFFF).to_bytes(4, "big") + bytes(_byte(r) for _ in range(max(k, 0)))
+    if r.random() < 0.15:
+        body += bytes([_byte(r)])
+    length = len(body) + 4
+    if r.random() < 0.2:
+        length = r.choice([0, 3, 4, length + 1, length - 1, 0x80000000, 0xFFFFFFFF, 70])
+    out = bytearray([r.choice([64, 64, 63, r.randrange(256)]), r.choice([n, n, n, r.randrange(4)])])
+    out += bytes([r.choice(b"DDDTCZ")]) + (length & 0xFFFFFFFF).to_bytes(4, "big") + body
+    if r.random() < 0.2:
+        out = out[: r.randrange(len(out) + 1)]
+    return bytes(out[:m])
+
+
+def g_redis_session(r, m):
+    """Five selector bytes (command, reply kind, flags, integer, ending),
+    now and then one short."""
+    return bytes(r.randrange(256) for _ in range(5 if r.random() < 0.97 else r.randrange(5)))
+
+
+def g_redis_resp(r, m):
+    """byte 0: mode and offset, byte 1: max_payload selector, then filler up
+    to the offset and one RESP reply: usually legal, often with a bad
+    integer, a wrong line ending, an over-long line or bulk length, a RESP3
+    or aggregate type, or cut short."""
+    pos = r.choice([0, 0, 0, 1, 2, 3])
+    head = r.randrange(2) | (pos << 1) | (r.randrange(32) << 3)
+    num = r.choice([b"0", b"1", b"-1", b"7", b"31", b"32", b"-2", b"01", b"-0", b"+1", b"", b"-",
+                    b"1a", b"9223372036854775807", b"9223372036854775808",
+                    b"-9223372036854775807", b"12345678901234567890", str(r.randrange(40)).encode()])
+    word = bytes(r.choice(b"OKERabz 019:-$") for _ in range(r.randrange(8)))
+    kind = r.choice(b"++--::$$$$$_!!*%~#,(=?")
+    if kind in b"+-":
+        line = word
+        if r.random() < 0.04:
+            line = b"a" * r.choice([1000, 1023, 1024, 1025, 1090])
+        body = bytes([kind]) + line + b"\r\n"
+    elif kind == ord(":"):
+        body = b":" + num + b"\r\n"
+    elif kind == ord("_"):
+        body = b"_" + r.choice([b"", b"", b"x"]) + b"\r\n"
+    elif kind in b"$!":
+        n = r.choice([0, 1, 2, 5, 30, 31, 32])
+        ln = r.choice([str(n).encode(), str(n).encode(), str(n).encode(), num])
+        body = bytes([kind]) + ln + b"\r\n" + bytes(_byte(r) for _ in range(n)) + b"\r\n"
+    else:
+        body = bytes([kind]) + num + b"\r\n" + word
+    x = r.random()
+    if x < 0.08:
+        body = body.replace(b"\r\n", r.choice([b"\n", b"\r", b"\r\r\n", b"\rx"]), 1)
+    elif x < 0.14 and len(body) > 2:
+        i = r.randrange(len(body))
+        body = body[:i] + bytes([_byte(r)]) + body[i + 1:]
+    if r.random() < 0.25:
+        body = body[: r.randrange(len(body) + 1)]
+    elif r.random() < 0.2:
+        body += r.choice([b"+OK\r\n", b"x", b"\r\n"])
+    out = bytes([head, r.choice([31, 31, 30, 5, 0, r.randrange(256)])]) + bytes(_byte(r) for _ in range(pos)) + body
+    return out[:m]
+
+
+def _qv(v):
+    if v < 64:
+        return bytes([v])
+    if v < 16384:
+        return bytes([0x40 | (v >> 8), v & 0xFF])
+    if v < (1 << 30):
+        return bytes([0x80 | (v >> 24), (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF])
+    return bytes([0xC0 | ((v >> 56) & 0x3F)] + [(v >> s) & 0xFF for s in (48, 40, 32, 24, 16, 8, 0)])
+
+
+def g_quic_tp(r, m):
+    if r.randrange(4) == 0:
+        return g_bytes(r, m)
+    out = bytearray()
+    known_ids = [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x20, 0xFF04DE1B, 0x77]
+    for _ in range(r.randrange(5)):
+        tid = r.choice(known_ids)
+        if tid in (0x00, 0x0F, 0x10):
+            val = bytes(r.randrange(256) for _ in range(r.choice([0, 4, 8])))
+        elif tid == 0x02:
+            val = bytes(r.randrange(256) for _ in range(r.choice([0, 15, 16, 17])))
+        elif tid == 0x0C:
+            val = b"" if r.randrange(4) else b"\x00"
+        elif tid == 0x0D:
+            cid_len = r.choice([0, 1, 8, 20, 21])
+            val = bytes(22) + bytes([cid_len]) + bytes(cid_len) + bytes(16)
+        else:
+            v = r.choice([0, 1, 2, 20, 21, 1199, 1200, 16383, 16384, (1 << 60), (1 << 60) + 1, r.randrange(1 << 20)])
+            val = _qv(v)
+        out += _qv(tid) + _qv(len(val)) + val
+    return bytes(out[:m])
+
+
+def g_h3_frame(r, m):
+    if r.randrange(3) == 0:
+        return g_bytes(r, m)
+    ftype = r.choice([0x00, 0x01, 0x03, 0x04, 0x05, 0x07, 0x0D, 0x21, r.randrange(1 << 14)])
+    plen = r.randrange(min(20, max(1, m - 2)))
+    payload = bytes(r.randrange(256) for _ in range(plen))
+    if r.randrange(5) == 0:
+        plen += r.randrange(1, 8)  # truncated payload
+    return (_qv(ftype) + _qv(plen) + payload)[:m]
+
+
+def g_ws_frame(r, m):
+    if m < 2:
+        return g_bytes(r, m)
+    cfg = r.randrange(256)
+    if r.randrange(3) == 0:
+        return bytes([cfg]) + g_bytes(r, m - 1)
+    fin = 0x80 if r.randrange(4) else 0x00
+    rsv = r.choice([0x00, 0x00, 0x40, 0x20, 0x10])
+    op = r.choice([0, 1, 2, 3, 7, 8, 9, 10, 15])
+    masked = r.randrange(2)
+    plen = r.randrange(min(24, max(1, m - 7)))
+    b1 = (0x80 if masked else 0) | plen
+    key = bytes(r.randrange(256) for _ in range(4)) if masked else b""
+    payload = bytes(r.randrange(256) for _ in range(plen))
+    return bytes([cfg, fin | rsv | op, b1]) + key + payload
+
+
+GENERATORS = {"cstr": g_cstr, "bytes": g_bytes, "text": g_text, "hpack_int_decode": g_hpack_int_decode,
+              "pg_frame": g_pg_frame, "redis_session": g_redis_session, "redis_resp": g_redis_resp,
               "hpack_int_encode": g_hpack_int_encode, "quic_decode": g_quic_decode,
-              "quic_encode": g_quic_encode, "utf8": g_utf8, "chunked": g_chunked, "h2": g_h2}
+              "quic_encode": g_quic_encode, "utf8": g_utf8, "chunked": g_chunked, "h2": g_h2,
+              "quic_tp": g_quic_tp, "h3_frame": g_h3_frame, "ws_frame": g_ws_frame}
 
 _SEED_RE = re.compile(r'_bytes\("((?:[^"\\]|\\.)*)"\)')
 

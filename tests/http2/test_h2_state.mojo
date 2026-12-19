@@ -142,12 +142,15 @@ def test_data_appends_and_emits_window_update() raises:
     var s = c.streams[3].copy()
     assert_equal(len(s.data), 5)
     assert_true(s.data_complete)
-    assert_equal(len(out), 2)  # Credit both the stream and the connection.
-    assert_equal(Int(out[0].header.type.value), 0x8)  # WINDOW_UPDATE
-    assert_equal(Int(out[1].header.type.value), 0x8)
-    assert_equal(out[0].header.stream_id, 3)
-    assert_equal(out[1].header.stream_id, 0)
+    # END_STREAM: the peer is done sending on stream 3, so no stream
+    # credit; the connection credit waits for the end of the read.
+    assert_equal(len(out), 0)
+    assert_equal(c.withheld_conn_credit, 5)
     assert_equal(s.recv_window, 65535)
+    out = c.release_request_credit(0)
+    assert_equal(len(out), 1)
+    assert_equal(Int(out[0].header.type.value), 0x8)  # WINDOW_UPDATE
+    assert_equal(out[0].header.stream_id, 0)
 
 
 def test_window_update_adjusts_send_window() raises:
@@ -586,17 +589,55 @@ def test_connection_receive_window_is_enforced() raises:
 
 def test_connection_receive_window_is_debited_and_credited() raises:
     """H2-01: every DATA payload is debited, and every WINDOW_UPDATE(0)
-    flare emits is added back, so the window tracks what the peer sees."""
+    flare emits is added back, so the window tracks what the peer sees.
+    Server side the frame's connection credit is held until the end of
+    the read (release_request_credit), not sent with the frame."""
     var c = Connection()
     _ = _open_request(c, 1, False)
     var out = c.handle_frame(_data_frame(1, 1000))
     assert_equal(_goaway_code(out), -1)
-    assert_equal(c.recv_window, 65535)  # 1000 debited, 1000 credited back
+    assert_equal(_conn_credit(out), 0)
+    assert_equal(c.recv_window, 64535)  # 1000 debited, nothing sent yet
+    assert_equal(c.withheld_conn_credit, 1000)
+    out = c.release_request_credit(0)
+    assert_equal(len(out), 1)
+    assert_equal(_conn_credit(out), 1000)
+    assert_equal(c.recv_window, 65535)
+    assert_equal(c.withheld_conn_credit, 0)
     # A peer that ignores withheld credit: with the window used up exactly
     # the next byte is an error.
     c.recv_window = 0
     out = c.handle_frame(_data_frame(1, 1))
     assert_equal(_goaway_code(out), 3)
+
+
+def _stream_credit(frames: List[Frame], sid: Int) -> Int:
+    """Number of WINDOW_UPDATE frames for ``sid`` in ``frames``."""
+    var n = 0
+    for f in frames:
+        if (
+            f.header.type.value == FrameType.WINDOW_UPDATE().value
+            and f.header.stream_id == sid
+        ):
+            n += 1
+    return n
+
+
+def test_end_stream_data_draws_no_stream_window_update() raises:
+    """A request's final DATA frame half-closes the stream (remote): the
+    peer sends nothing more on it, so no WINDOW_UPDATE goes out for the
+    stream. A non-final DATA frame still gets its stream credit."""
+    var c = Connection()
+    _ = _open_request(c, 1, False)
+    var out = c.handle_frame(_data_frame(1, 100))
+    assert_equal(_stream_credit(out, 1), 1)
+    out = c.handle_frame(_data_frame(1, 50, True))
+    assert_equal(_goaway_code(out), -1)
+    assert_equal(_stream_credit(out, 1), 0)
+    assert_equal(
+        c.streams[1].state.value, StreamState.HALF_CLOSED_REMOTE().value
+    )
+    assert_true(c.streams[1].data_complete)
 
 
 def test_withheld_connection_credit_restores_the_receive_window() raises:
@@ -658,7 +699,7 @@ def test_content_length_overflow_and_duplicates_are_rejected() raises:
     with PROTOCOL_ERROR instead of a 5-byte body completing."""
     var bad = List[List[String]]()
     bad.append([String("18446744073709551621")])
-    bad.append([String("9223372036854775808")])  # 2^63, one past Int.MAX
+    bad.append([String("9223372036854775808")])  # 2^63, one past Int.max
     bad.append([String("5"), String("10")])
     bad.append([String("10"), String("5")])
     bad.append([String("5"), String("18446744073709551621")])
@@ -685,7 +726,7 @@ def test_content_length_valid_forms_still_complete() raises:
     assert_true(_five_byte_body_completes(c, 1, [String("5")]))
     assert_true(_five_byte_body_completes(c, 3, [String("5"), String("5")]))
     assert_true(_five_byte_body_completes(c, 5, [String("05")]))
-    # Int.MAX itself parses (and then the body is too short: PROTOCOL_ERROR
+    # Int.max itself parses (and then the body is too short: PROTOCOL_ERROR
     # for the mismatch, not for the parse).
     var out = c.handle_frame(
         _post_with_content_lengths(7, [String("9223372036854775807")])
@@ -783,15 +824,45 @@ def test_validate_request_fields_rejects_bad_name_octets() raises:
     base.append(HpackHeader(":method", "GET"))
     base.append(HpackHeader(":scheme", "http"))
     base.append(HpackHeader(":path", "/"))
-    assert_true(validate_request_fields(base, False, False))
+    var m = -1
+    var p = -1
+    assert_true(validate_request_fields(base, False, False, m, p))
     var bad = List[String]()
     bad.append("x\xc3\xa9")
     bad.append("a:b")
     for i in range(len(bad)):
         var h = base.copy()
         h.append(HpackHeader(bad[i], "1"))
-        assert_false(validate_request_fields(h, False, False))
-        assert_false(validate_request_fields(h, True, False))
+        assert_false(validate_request_fields(h, False, False, m, p))
+        assert_false(validate_request_fields(h, True, False, m, p))
+
+
+def test_validate_request_fields_reports_method_and_path() raises:
+    """The validator reports where ``:method`` and ``:path`` sit, so a
+    caller reads them without a second scan; a classic CONNECT has no
+    ``:path`` and reports ``-1``."""
+    var h = List[HpackHeader]()
+    h.append(HpackHeader(":authority", "a.example"))
+    h.append(HpackHeader(":path", "/x"))
+    h.append(HpackHeader(":scheme", "https"))
+    h.append(HpackHeader(":method", "POST"))
+    h.append(HpackHeader("x-a", "1"))
+    var m = -1
+    var p = -1
+    assert_true(validate_request_fields(h, False, False, m, p))
+    assert_equal(m, 3)
+    assert_equal(p, 1)
+    var c = List[HpackHeader]()
+    c.append(HpackHeader(":method", "CONNECT"))
+    c.append(HpackHeader(":authority", "a.example:443"))
+    assert_true(validate_request_fields(c, False, False, m, p))
+    assert_equal(m, 0)
+    assert_equal(p, -1)
+    var t = List[HpackHeader]()
+    t.append(HpackHeader("x-t", "1"))
+    assert_true(validate_request_fields(t, True, False, m, p))
+    assert_equal(m, -1)
+    assert_equal(p, -1)
 
 
 def test_a_refused_stream_id_cannot_be_opened_again() raises:
@@ -1000,6 +1071,7 @@ def main() raises:
     test_zero_window_update_closes_the_stream_it_resets()
     test_connection_receive_window_is_enforced()
     test_connection_receive_window_is_debited_and_credited()
+    test_end_stream_data_draws_no_stream_window_update()
     test_withheld_connection_credit_restores_the_receive_window()
     test_content_length_overflow_and_duplicates_are_rejected()
     test_content_length_valid_forms_still_complete()
@@ -1007,6 +1079,7 @@ def main() raises:
     test_stream_window_overrun_reset_returns_connection_credit()
     test_field_names_follow_rfc_9113_8_2_1()
     test_validate_request_fields_rejects_bad_name_octets()
+    test_validate_request_fields_reports_method_and_path()
     test_a_refused_stream_id_cannot_be_opened_again()
     test_first_stream_id_is_still_accepted()
     test_goaway_shorter_than_eight_octets_is_a_frame_size_error()
@@ -1018,4 +1091,4 @@ def main() raises:
     test_self_dependent_priority_and_zero_window_update_on_idle_stream()
     test_self_dependent_priority_on_an_open_stream_is_still_a_stream_error()
     test_zero_window_update_on_a_closed_stream_is_still_a_stream_error()
-    print("test_h2_state: 43 passed")
+    print("test_h2_state: 44 passed")

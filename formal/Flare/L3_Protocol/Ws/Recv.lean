@@ -34,7 +34,7 @@ def OpcodeSafe (dec : Bytes → DRes) : Prop :=
 raises right after the RSV checks; this checks after decoding. The only
 difference is that a truncated reserved-opcode frame is `needMore` here
 instead of `error`.
-mirrors flare/ws/frame.mojo#WsFrame.decode_one sha=74491ec0e75b at=e767e34c (fixed, WS-01) -/
+mirrors flare/ws/frame.mojo#WsFrame.decode_one sha=89d7a228aad2 at=d514a1a3 (fixed, WS-01) -/
 def decodeKnown (allowRsv1 : Bool) (maxP : Nat) (d : Bytes) : DRes :=
   match decode allowRsv1 maxP d with
   | .ok f n => if knownOpcode f.opcode then .ok f n else .error
@@ -66,7 +66,7 @@ theorem decodeKnown_encode (allowRsv1 : Bool) (maxP : Nat) (f : Frame) (mask : B
 /-! ## Mask direction -/
 
 /-- `WsConnection._recv_one`: decode, then refuse an unmasked frame.
-mirrors flare/ws/server.mojo#WsConnection._recv_one sha=fa9b76f7913d at=12630564 -/
+mirrors flare/ws/server.mojo#WsConnection._recv_one sha=1f045fcbf546 at=b3b07675 -/
 def serverAccept (maxP : Nat) (d : Bytes) : DRes :=
   match decodeKnown false maxP d with
   | .ok f n => if f.masked then .ok f n else .error
@@ -102,7 +102,7 @@ inductive Step
   | wait
   deriving DecidableEq, Repr
 
-/-- mirrors flare/ws/server.mojo#WsConnection.recv+WsConnection._recv_one sha=55989d5ff93d at=ea1b9282 -/
+/-- mirrors flare/ws/server.mojo#WsConnection.recv+WsConnection._recv_one sha=255cb3817414 at=b3b07675 -/
 def serverRecv (maxP : Nat) (d : Bytes) : Step :=
   match decodeKnown false maxP d with
   | .ok f _ =>
@@ -228,7 +228,7 @@ CLOSE ends, TEXT/BINARY starts a message that runs to the CONTINUATION with
 FIN; any other data opcode is a protocol error. The size bound on the
 reassembled payload (`max_frame_size`) is not modelled: it only turns some
 `.text`/`.binary` results into an error.
-mirrors flare/ws/client.mojo#WsClient._recv_data_frame+WsClient.recv_message sha=229e348906e9 at=e767e34c (fixed, WS-02) -/
+mirrors flare/ws/client.mojo#WsClient._recv_data_frame+WsClient.recv_message sha=2963242ed515 at=d514a1a3 (fixed, WS-02) -/
 def nextMessage : List Frame → Option (Msg × List Frame)
   | [] => none
   | f :: fs =>

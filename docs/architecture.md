@@ -100,6 +100,29 @@ flare.openapi  OpenAPI 3.1 spec model + deterministic JSON
                emitter (stable key order for diffable specs).
                Auto-derivation from ComptimeRouter +
                serve_openapi + Swagger UI mount ship later.
+flare.pg       PostgreSQL client (protocol v3), pure Mojo. Three
+               sans-I/O pieces: the wire codec (`wire`), the
+               SCRAM-SHA-256 client (`scram`) and the connection
+               state machine (`session`); `_pool_ledger` is the
+               sans-I/O accounting of one worker's sub-pool.
+               `pool` is the I/O driver: PgPool (a shared handle,
+               one capped sub-pool per worker thread) and PgCall,
+               one statement run from a deferred handler on
+               non-blocking TcpStream / TlsStream. Sits on
+               flare.http.deferred, flare.tls, flare.tcp,
+               flare.crypto and flare.runtime (TimerFd); nothing
+               in the reactor knows about it.
+flare.redis    Redis client for a cache shared across instances:
+               GET, SET with a TTL, DEL and AUTH. Two sans-I/O
+               pieces: the RESP reply decoder and command
+               encoders (`resp`) and the accepted-reply table
+               (`session`). `pool` is the I/O driver: RedisPool
+               (a shared handle, one capped sub-pool per worker
+               thread, accounted by flare.pg's `_pool_ledger`)
+               and RedisCall, one command run from a deferred
+               handler on non-blocking TcpStream / TlsStream.
+               Sits on flare.http.deferred, flare.tls, flare.tcp
+               and flare.runtime (TimerFd).
 flare.quic     Sans-I/O QUIC v1 codec primitives + pure state
                machines: variable-length integer codec
                (RFC 9000 §16); long / short packet header codec
@@ -138,8 +161,11 @@ flare.quic     Sans-I/O QUIC v1 codec primitives + pure state
                -> `ConnectionEvents`; each tick drains the
                per-connection egress, coalescing ACK / flow-control
                / HANDSHAKE_DONE / H3 STREAM frames into single
-               1-RTT datagrams via `_drain_1rtt_coalesced` ->
-               header-protection -> `send_to(peer)`; PTO + idle
+               1-RTT datagrams via `_drain_1rtt_coalesced`; each
+               datagram's header is written, its payload sealed
+               and its header protected in place, directly in the
+               worker's send batch (`_seal_1rtt_into`), which goes
+               out as one GSO `sendmsg` or `send_to(peer)`; PTO + idle
                + ack-delay timers sit on the shared
                `flare.runtime.TimerWheel`; CC + pacing budget
                gate the egress path. ECN is echoed per
@@ -175,6 +201,11 @@ flare.http3       Sans-I/O HTTP/3 codec primitives: frame codec +
                `take_http3_completed_streams -> take_http3_request ->
                handler.serve -> emit_http3_response ->
                take_http3_response_egress` every reactor tick.
+               A buffered response is queued as two segments of
+               the stream's send record: a small head (HEADERS
+               plus the DATA frame's type and length) and the
+               handler's body list, moved in rather than copied;
+               the 1-RTT drain frames STREAM data across both.
 flare.qpack    Sans-I/O QPACK encoder + decoder (RFC 9204).
                Static table per Appendix A (99 entries),
                literal field lines with literal names, Huffman
@@ -182,7 +213,7 @@ flare.qpack    Sans-I/O QPACK encoder + decoder (RFC 9204).
                `flare.http.proto.huffman`, plus the dynamic
                table (RFC 9204 §3-4: capacity-bounded eviction
                + encoder/decoder instruction streams).
-flare.crypto   HMAC-SHA256, base64url codec
+flare.crypto   HMAC-SHA256, SHA-256, PBKDF2-HMAC-SHA256, base64url codec
 flare.tls      TLS 1.2/1.3 (OpenSSL); TlsAcceptor + ALPN +
                session resumption (RFC 5077 tickets / RFC 8446
                §4.6.1 NewSessionTicket capture and replay).
@@ -207,7 +238,8 @@ flare.net      IpAddr, SocketAddr, RawSocket
 flare.runtime  Reactor (kqueue/epoll + EPOLLEXCLUSIVE), TimerWheel,
                Scheduler, HandoffQueue + WorkerHandoffPool,
                num_cpus / default_worker_count, AsyncRT thread
-               engine + pinning, block_in_pool (blocking escape hatch)
+               engine + pinning, block_in_pool (blocking escape hatch),
+               TimerFd (one-shot monotonic timer as a pollable fd)
 flare.testing  fork-and-serve helpers (`fork_server` /
                `kill_forked_server`) for cookbook examples and
                integration tests that need a real bound port
@@ -251,6 +283,19 @@ exposes `on_readable`, `on_writable`, and `on_timeout` and returns a
 small `StepResult` per call telling the reactor how to update its
 interest mask, whether to re-arm the idle timer, and whether the
 connection is finished. The reactor owns the lifecycle.
+
+Re-arming the idle timer of an HTTP/1.1 connection does not touch the
+wheel on every request. The connection keeps its idle deadline next to the
+fire time of the timer already in the wheel
+([`IdleDeadline`](../flare/http/_reactor/idle_deadline.mojo)). A step only
+moves the deadline while the armed timer fires at or before it. When that
+timer fires early it is armed once more for the remainder, and when the
+deadline moves earlier (a write or body timeout shorter than the idle
+timeout) the timer is replaced at once. A connection is therefore closed
+at the same time as if every step had cancelled and scheduled a timer,
+and the wheel holds one live entry per connection instead of one dead
+entry per request. HTTP/2, WebSocket and TLS-handshake connections re-arm
+on every step.
 
 A 3-cycle inline fast path in the HTTP reactor loop lets a single
 readable event drive the next writable + the next readable in
@@ -560,6 +605,11 @@ the reactor thread:
 | Reactor-integrated upstream sources | [`flare/http/async_body.mojo`](../flare/http/async_body.mojo) |
 | Multiplexed framed transport (`FrameMux`) | [`flare/uds/frame_mux.mojo`](../flare/uds/frame_mux.mojo) |
 | `block_in_pool` escape hatch | [`flare/runtime/blocking.mojo`](../flare/runtime/blocking.mojo) |
+| PostgreSQL client: pool and driver ([features.md](features.md#postgresql-client)) | [`flare/pg/pool.mojo`](../flare/pg/pool.mojo) (accounting in [`_pool_ledger.mojo`](../flare/pg/_pool_ledger.mojo)) |
+| PostgreSQL client: session, wire codec, SCRAM | [`flare/pg/session.mojo`](../flare/pg/session.mojo), [`wire.mojo`](../flare/pg/wire.mojo), [`scram.mojo`](../flare/pg/scram.mojo) |
+| Redis client: pool and driver | [`flare/redis/pool.mojo`](../flare/redis/pool.mojo) |
+| Redis client: RESP codec, accepted-reply table | [`flare/redis/resp.mojo`](../flare/redis/resp.mojo), [`session.mojo`](../flare/redis/session.mojo) |
+| Timer as a pollable fd | [`flare/runtime/timer_fd.mojo`](../flare/runtime/timer_fd.mojo) |
 
 If you want a one-page tour of each, the layered docstrings on the
 public types (`HttpServer`, `Router`, `Handler`, `App`) are the place

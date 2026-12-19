@@ -25,26 +25,31 @@ the `drain` call and the stop flag being set; the reactor sees the flag
 `lag ≤ pollCap` ms later and closes the connection. Bytes delivered:
 `min pending (rate * (stopDelay + lag))`. The multi-worker
 `Scheduler.drain` (runtime/scheduler.mojo:778) belongs to L5.
+
+Deferred responses do not change this model: `drain` additionally sets the
+drain flag parked requests read, the loop's poll timeout while requests are
+parked is never longer than `_poll_timeout_ms`, and on exit parked requests
+are released (`SHUTDOWN`) before the same close of every live connection.
 -/
 namespace Flare.L4.Drain
 
 /-! ## Timed model -/
 
 /-- The reactor re-reads the stop flag at least this often (ms).
-mirrors flare/http/_reactor/lifecycle.mojo#_poll_timeout_ms sha=daa578780fe3 at=59bda50f -/
+mirrors flare/http/_reactor/lifecycle.mojo#_poll_timeout_ms sha=daa578780fe3 at=6ef079ff -/
 def pollCap : Nat := 100
 
 /-- Bytes of an in-flight response delivered when the stop flag is set
 `stopDelay` ms after the `drain` call and the reactor notices it `lag` ms
 later, then closes every live connection.
-mirrors flare/http/_unified_reactor_impl.mojo#_run_unified_loop_for_fd+_drain_remaining_conns_unified sha=c5fdb4d4e8b8 at=12630564 -/
+mirrors flare/http/_unified_reactor_impl.mojo#_run_unified_loop_for_fd+_drain_remaining_conns_unified sha=a488500c6a8b at=6ef079ff -/
 def delivered (stopDelay lag rate pending : Nat) : Nat :=
   min pending (rate * (stopDelay + lag))
 
 /-- After closing the listener, `drain` waits out `timeout_ms`
 (negative clamps to 0) before setting `_stopping`; a positive wait gets one
 extra millisecond tick, so a whole `timeout_ms` passes on a millisecond clock.
-mirrors flare/http/server.mojo#HttpServer.drain sha=2c107717424e at=12630564 (fixed, APP-46) -/
+mirrors flare/http/server.mojo#HttpServer.drain sha=01d4960b8651 at=6ef079ff (fixed, APP-46) -/
 def stopDelay (timeoutMs : Int) : Nat := timeoutMs.toNat + (if 0 < timeoutMs then 1 else 0)
 
 /-- Graceful-drain contract: a response the peer can absorb within the

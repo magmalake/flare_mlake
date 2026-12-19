@@ -1,0 +1,15 @@
+diff --git a/flare/ws/frame.mojo b/flare/ws/frame.mojo
+--- a/flare/ws/frame.mojo
++++ b/flare/ws/frame.mojo
+@@ -251,9 +251,9 @@
+                 " sec 5.2)"
+             )
+         # RFC 6455 sec 5.2: opcodes 0x3-0x7 and 0xB-0xF are reserved, and a
+-        if (
++        if False and ((
+             opcode > WsOpcode.BINARY and opcode < WsOpcode.CLOSE
+-        ) or opcode > WsOpcode.PONG:
++        ) or opcode > WsOpcode.PONG):
+             raise WsProtocolError(
+                 "reserved WebSocket opcode " + String(Int(opcode))
+             )

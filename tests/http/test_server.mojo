@@ -55,6 +55,14 @@ from flare.http.server import (
     _is_token_char,
     _is_field_value_char,
 )
+from flare.http._server.parse_util import (
+    _byte_class,
+    _C_TCHAR,
+    _C_VALUE,
+    _C_OBS,
+    _C_VISIBLE,
+    _C_LOWER,
+)
 from flare.tcp import TcpListener, TcpStream
 from flare.net import SocketAddr, IpAddr
 
@@ -185,6 +193,30 @@ def test_is_token_char_rejects_separator() raises:
     assert_false(_is_token_char(UInt8(41)))  # )
     assert_false(_is_token_char(UInt8(58)))  # :
     assert_false(_is_token_char(UInt8(64)))  # @
+
+
+def test_byte_class_table_matches_predicates() raises:
+    """Every bit of every entry, read through the parser's accessor,
+    equals the predicate it stands for."""
+    for i in range(256):
+        var c = UInt8(i)
+        var bits = _byte_class(c)
+        var ctx = "byte " + String(i)
+        assert_equal(bits & _C_TCHAR != 0, _is_token_char(c), ctx)
+        assert_equal(
+            bits & _C_VALUE != 0,
+            i == 9 or i == 32 or (i >= 33 and i <= 126),
+            ctx,
+        )
+        assert_equal(bits & _C_OBS != 0, i >= 128, ctx)
+        assert_equal(bits & _C_VISIBLE != 0, i >= 33 and i <= 126, ctx)
+        assert_equal(bits & _C_LOWER != 0, i >= 97 and i <= 122, ctx)
+        assert_equal(
+            bits & (_C_VALUE | _C_OBS) != 0, _is_field_value_char(c), ctx
+        )
+        assert_equal(
+            bits & ~(_C_TCHAR | _C_VALUE | _C_OBS | _C_VISIBLE | _C_LOWER), 0
+        )
 
 
 def test_is_field_value_char() raises:
@@ -441,7 +473,7 @@ def test_request_text_with_body() raises:
     var body = List[UInt8]()
     for b in body_str.as_bytes():
         body.append(b)
-    var req = Request(method="POST", url="/", body=body)
+    var req = Request(method="POST", url="/", body=body^)
     assert_equal(req.text(), "hello body")
 
 
@@ -450,7 +482,7 @@ def test_request_json() raises:
     var body = List[UInt8]()
     for b in body_str.as_bytes():
         body.append(b)
-    var req = Request(method="POST", url="/", body=body)
+    var req = Request(method="POST", url="/", body=body^)
     var val = req.json()
     assert_equal(val["key"].string_value(), "value")
 

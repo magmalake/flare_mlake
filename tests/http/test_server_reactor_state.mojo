@@ -195,7 +195,7 @@ def test_full_round_trip_writes_response() raises:
     assert_true(n > 0)
     # Body "Hello, World!" should be present.
     var s = String(unsafe_from_utf8=Span[UInt8](rbuf)[:n])
-    assert_true("Hello, World!" in s)
+    assert_true(Bool(s.find("Hello, World!")))
     client.close()
 
 
@@ -285,7 +285,7 @@ def test_malformed_request_produces_400() raises:
     var n = client.read(rbuf.unsafe_ptr(), 2048)
     assert_true(n > 0)
     var s = String(unsafe_from_utf8=Span[UInt8](rbuf)[:n])
-    assert_true("400" in s)
+    assert_true(Bool(s.find("400")))
     client.close()
 
 
@@ -311,7 +311,7 @@ def test_handler_exception_becomes_500() raises:
     var n = client.read(rbuf.unsafe_ptr(), 2048)
     assert_true(n > 0)
     var s = String(unsafe_from_utf8=Span[UInt8](rbuf)[:n])
-    assert_true("500" in s)
+    assert_true(Bool(s.find("500")))
     client.close()
 
 
@@ -345,7 +345,7 @@ def test_oversized_body_returns_413() raises:
     var n = client.read(rbuf.unsafe_ptr(), 2048)
     assert_true(n > 0)
     var s = String(unsafe_from_utf8=Span[UInt8](rbuf)[:n])
-    assert_true("413" in s)
+    assert_true(Bool(s.find("413")))
     client.close()
 
 
@@ -758,7 +758,7 @@ def test_error_after_head_on_keepalive_conn_keeps_body() raises:
 
 def test_unlimited_body_cap_serves_request() raises:
     """APP-06: ``max_header_size + max_body_size`` used to wrap for
-    ``max_body_size = Int.MAX`` and every request got 413."""
+    ``max_body_size = Int.max`` and every request got 413."""
     var r = Reactor()
     var listener = TcpListener.bind(SocketAddr.localhost(0))
     var port = listener.local_addr().port
@@ -768,7 +768,7 @@ def test_unlimited_body_cap_serves_request() raises:
     listener.close()
     var ch = ConnHandle(server^)
     var cfg = _default_config()
-    cfg.max_body_size = Int.MAX
+    cfg.max_body_size = Int.max
     _ = client.write(
         Span[UInt8](_bytes_of("GET / HTTP/1.1\r\nHost: x\r\n\r\n"))
     )
@@ -791,7 +791,7 @@ def test_unlimited_body_cap_bufring_path() raises:
     listener.close()
     var ch = ConnHandle(server^)
     var cfg = _default_config()
-    cfg.max_body_size = Int.MAX
+    cfg.max_body_size = Int.max
     var h = FnHandler(_echo_handler)
     var req = _bytes_of("GET / HTTP/1.1\r\nHost: x\r\n\r\n")
     _ = ch.on_readable_from_buf(Span[UInt8](req), h, cfg)
@@ -849,6 +849,122 @@ def test_response_includes_date_header_from_cache() raises:
     var gmt_pos = wire.find(" GMT\r\n", date_pos).or_else(-1)
     assert_true(gmt_pos >= 0)
     assert_equal(gmt_pos - (date_pos + "\r\nDate: ".byte_length()), 25)
+    client.close()
+
+
+# ── Request deadline start ────────────────────────────────────────────────────
+
+
+def _deadline_conn(mut listener: TcpListener) raises -> ConnHandle:
+    var server = listener.accept()
+    server._socket.set_nonblocking(True)
+    return ConnHandle(server^)
+
+
+def test_whole_request_does_not_start_the_deadline() raises:
+    """A request read whole is served without stamping its start."""
+    var r = Reactor()
+    var listener = TcpListener.bind(SocketAddr.localhost(0))
+    var client = TcpStream.connect(
+        SocketAddr.localhost(listener.local_addr().port)
+    )
+    var ch = _deadline_conn(listener)
+    _ = client.write(
+        Span[UInt8](_bytes_of("GET / HTTP/1.1\r\nHost: x\r\n\r\n"))
+    )
+    var cfg = _default_config()
+    _ = _drive_readable(ch, r, _echo_handler, cfg)
+    assert_equal(ch.state, STATE_WRITING)
+    assert_equal(ch.request_started_ms, 0)
+    client.close()
+
+
+def test_empty_read_does_not_start_the_deadline() raises:
+    """A readable event with no request bytes leaves the deadline unset."""
+    var r = Reactor()
+    var listener = TcpListener.bind(SocketAddr.localhost(0))
+    var client = TcpStream.connect(
+        SocketAddr.localhost(listener.local_addr().port)
+    )
+    var ch = _deadline_conn(listener)
+    var cfg = _default_config()
+    _ = _drive_readable(ch, r, _echo_handler, cfg, timeout_ms=50)
+    assert_equal(ch.state, STATE_READING)
+    assert_equal(ch.request_started_ms, 0)
+    client.close()
+
+
+def test_incomplete_request_starts_the_deadline_once() raises:
+    """The first incomplete read stamps the start, later partial reads keep
+    it, and completing the request clears it."""
+    var r = Reactor()
+    var listener = TcpListener.bind(SocketAddr.localhost(0))
+    var client = TcpStream.connect(
+        SocketAddr.localhost(listener.local_addr().port)
+    )
+    var ch = _deadline_conn(listener)
+    var cfg = _default_config()
+    _ = client.write(
+        Span[UInt8](
+            _bytes_of(
+                "POST /x HTTP/1.1\r\nHost: h\r\nContent-Length: 5\r\n\r\nab"
+            )
+        )
+    )
+    _ = _drive_readable(ch, r, _echo_handler, cfg)
+    assert_equal(ch.state, STATE_READING)
+    var started = ch.request_started_ms
+    assert_true(started > 0)
+    _ = client.write(Span[UInt8](_bytes_of("c")))
+    _ = _drive_readable(ch, r, _echo_handler, cfg)
+    assert_equal(ch.state, STATE_READING)
+    assert_equal(ch.request_started_ms, started)
+    _ = client.write(Span[UInt8](_bytes_of("de")))
+    _ = _drive_readable(ch, r, _echo_handler, cfg)
+    assert_equal(ch.state, STATE_WRITING)
+    assert_equal(ch.request_started_ms, 0)
+    client.close()
+
+
+def test_disabled_deadline_is_never_started() raises:
+    """With ``request_timeout_ms = 0`` an incomplete request is not stamped."""
+    var r = Reactor()
+    var listener = TcpListener.bind(SocketAddr.localhost(0))
+    var client = TcpStream.connect(
+        SocketAddr.localhost(listener.local_addr().port)
+    )
+    var ch = _deadline_conn(listener)
+    var cfg = _default_config()
+    cfg.request_timeout_ms = 0
+    _ = client.write(Span[UInt8](_bytes_of("GET / HTTP/1.1\r\nHost: x\r\n")))
+    _ = _drive_readable(ch, r, _echo_handler, cfg)
+    assert_equal(ch.state, STATE_READING)
+    assert_equal(ch.request_started_ms, 0)
+    client.close()
+
+
+def test_expired_deadline_wins_over_the_completing_read() raises:
+    """A request first seen incomplete whose budget has run out is answered
+    408 even when the read that completes it arrives."""
+    var r = Reactor()
+    var listener = TcpListener.bind(SocketAddr.localhost(0))
+    var client = TcpStream.connect(
+        SocketAddr.localhost(listener.local_addr().port)
+    )
+    var ch = _deadline_conn(listener)
+    var cfg = _default_config()
+    cfg.request_timeout_ms = 1000
+    _ = client.write(Span[UInt8](_bytes_of("GET / HTTP/1.1\r\nHost: x\r\n")))
+    _ = _drive_readable(ch, r, _echo_handler, cfg)
+    assert_true(ch.request_started_ms > 0)
+    # Age the stamp past the budget instead of sleeping.
+    ch.request_started_ms -= 2000
+    _ = client.write(Span[UInt8](_bytes_of("\r\n")))
+    _ = _drive_readable(ch, r, _echo_handler, cfg)
+    assert_equal(ch.state, STATE_WRITING)
+    var wire = String(unsafe_from_utf8=Span[UInt8](ch.write_buf))
+    assert_true(wire.startswith("HTTP/1.1 408 "))
+    assert_equal(ch.request_started_ms, 0)
     client.close()
 
 
