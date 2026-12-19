@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   or an Iceberg pipeline, such as one binary for all of a project's
   programs, failed to compile, because the two declarations differed.
   `tests/net/test_mmap_decl.mojo` links both.
+- The scheduler's Linux-only `fcntl` call is declared as variadic, like every
+  other one: a Linux program with a multi-worker server failed to compile.
 
 ## [0.15.3] - 2026-12-02
 
