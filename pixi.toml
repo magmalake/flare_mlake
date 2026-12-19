@@ -59,7 +59,7 @@ libdeflate       = ">=1.22,<2"     # HTTP: gzip encoder for Content-Encoding res
 # fixed upstream now; the org-consistency one is what remains.) Pinned at
 # json_mlake's port to the same Mojo release; recipe.yaml builds flare.mojoc
 # against the same commit.
-json_mlake       = { git = "https://github.com/magmalake/json_mlake.git", rev = "6a0bba6536d60c41fdb281f4606637fe0143888c" }
+json_mlake       = { git = "https://github.com/magmalake/json_mlake.git", rev = "f9414da0aaa3bc060e1c951779b84d63150058c9" }
 # flare's threading is an adapter over threads.mojo (flare/runtime/_thread.mojo)
 # rather than its own pthread binding, so `threads` has to be importable to
 # compile flare at all. Pinned at threads' port to the same Mojo release.
