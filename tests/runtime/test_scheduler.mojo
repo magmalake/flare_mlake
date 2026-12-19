@@ -306,6 +306,7 @@ def test_start_raises_when_a_worker_listener_cannot_bind() raises:
     probe bind succeeds and the per-worker binds run out."""
     from std.ffi import c_int, external_call
     from std.memory import stack_allocation
+    from std.os import setenv, unsetenv
     from std.sys.info import CompilationTarget
 
     # RLIMIT_NOFILE is 7 on Linux, 8 on macOS.
@@ -318,6 +319,7 @@ def test_start_raises_when_a_worker_listener_cannot_bind() raises:
     lim[unsafe_offset=0] = UInt64(Int(probe) + 2)
     _ = external_call["setrlimit", c_int](res, lim)
     var raised = False
+    _ = setenv("FLARE_REUSEPORT_WORKERS", "1")  # macOS shares one by default
     try:
         var s = Scheduler[_NopFrontend].start(
             addr=SocketAddr.localhost(0),
@@ -330,6 +332,7 @@ def test_start_raises_when_a_worker_listener_cannot_bind() raises:
         raised = True
     lim[unsafe_offset=0] = soft
     _ = external_call["setrlimit", c_int](res, lim)
+    _ = unsetenv("FLARE_REUSEPORT_WORKERS")
     assert_true(raised, "start ran with workers missing their listeners")
 
 
@@ -487,11 +490,15 @@ struct _OneStuckFrontend(Copyable, Frontend):
 
 
 def _drain_with_one_stuck(extras: List[SocketAddr]) raises:
+    from std.os import setenv, unsetenv
+
     var cells = Int(alloc(Layout[Int64](length=4)).unsafe_leak())
     _st(cells, 0)
     _st(cells + 8, 0)
     _st(cells + 16, -1)
     _st(cells + 24, -1)
+    # Per-worker listeners, which macOS does not use by default.
+    _ = setenv("FLARE_REUSEPORT_WORKERS", "1")
     var s = Scheduler[_OneStuckFrontend].start(
         addr=SocketAddr.localhost(0),
         frontend=_OneStuckFrontend(cells),
@@ -499,6 +506,7 @@ def _drain_with_one_stuck(extras: List[SocketAddr]) raises:
         pin_cores=False,
         extra_addrs=extras.copy(),
     )
+    _ = unsetenv("FLARE_REUSEPORT_WORKERS")
     var n_lis = 2 + 2 * len(extras)
     assert_equal(len(s._per_worker_listener_addrs), n_lis)
     var fds = List[Int]()

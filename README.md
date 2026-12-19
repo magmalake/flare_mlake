@@ -19,17 +19,12 @@ development.
 
 ## Why this exists
 
-Nothing publishes flare to a conda channel. `pixi` therefore cannot resolve it,
-which is the single reason magmalake's `objectstore.mojo` is built on libcurl
-instead — recorded in that repo as:
-
-> Nothing in the Mojo package ecosystem gives this repo a TLS capable HTTP
-> client: `floki`, `flare`, `lightbug-http` and `fire-http` all fail to resolve
-> from conda ("No candidates were found").
-
-flare already ships a perfectly good `recipe.yaml`. It has simply never been
-built and published anywhere. This repository does that, and nothing more
-interesting than that.
+When this repository started, nothing published flare to a conda channel, so
+`pixi` could not resolve it. Since v0.14.0 upstream publishes `flare` to
+[mojo-forge](https://prefix.dev/channels/mojo-forge) for linux-64 and
+osx-arm64. Two things still keep magmalake on this build: there is no
+linux-aarch64 package there, which the arm64 servers need, and the source
+deltas below, without which flare does not link beside threads.mojo and dista.
 
 ## What differs from upstream
 
@@ -58,7 +53,8 @@ deleted at any time.
   per field.** They are never packed; decoding them as a packed block fails on
   any real message.
 - **Tests for the above** (`tests/test_dylib.mojo`, `tests/net/test_libc_abi.mojo`,
-  `tests/net/test_fcntl_decl.mojo`).
+  `tests/net/test_fcntl_decl.mojo`), and `tests/runtime/test_scheduler.mojo`
+  asks for per-worker listeners where it checks them.
 
 **Built for Mojo `1.3.0`**, the one toolchain every magmalake tin uses: the
 workspace pins `mojo` exactly on the `max` channel, where upstream takes any
@@ -87,16 +83,15 @@ change to a dependency.
 
 ## This repository should not outlive its usefulness
 
-The moment flare is published to a channel `pixi` can resolve — by its author, by
-conda-forge, or by anyone else — magmalake should depend on that and this
-repository should be archived. It exists to fill a packaging gap, and it stops
-being justified the day that gap closes.
-
-Upstream's own README is preserved verbatim as
-[README.upstream.md](README.upstream.md).
+Once upstream's package covers linux-aarch64 and the deltas above are merged
+there, magmalake should depend on it and this repository should be archived. It
+exists to fill a packaging gap, and it stops being useful when the gap closes.
 
 ## License
 
 MIT, © 2025 Ehsan M. Kermani. See [LICENSE](LICENSE), which is unchanged from
 upstream. The redistribution and the packaging deltas are offered under the same
 terms.
+
+Upstream's own README is preserved verbatim as
+[README.upstream.md](README.upstream.md).

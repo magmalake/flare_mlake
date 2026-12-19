@@ -40,7 +40,7 @@ scripts = ["flare/tls/ffi/build.sh", "flare/http/ffi/build.sh", "flare/tls/ffi/b
 # hooks) lives under [feature.dev] and is opted into via `pixi install -e dev`.
 [dependencies]
 # One toolchain: the library, its tests and every consumer use the same Mojo
-# nightly. A precompiled Mojo package (.mojoc) loads only in the compiler
+# release. A precompiled Mojo package (.mojoc) loads only in the compiler
 # version that built it, so the pin is exact here and in recipe.yaml, and it
 # moves across all magmalake tins together. `mojo` rather than
 # `mojo-compiler`, for the `mojo format` the format tasks run.
@@ -57,13 +57,13 @@ libdeflate       = ">=1.22,<2"     # HTTP: gzip encoder for Content-Encoding res
 # upstream json with only packaging deltas; the module is still imported as
 # `json`. (The old reason — upstream's unsolvable `==0.3.13` backend pin — is
 # fixed upstream now; the org-consistency one is what remains.) Pinned at
-# json_mlake's port to the same Mojo nightly; recipe.yaml builds flare.mojoc
+# json_mlake's port to the same Mojo release; recipe.yaml builds flare.mojoc
 # against the same commit.
 json_mlake       = { git = "https://github.com/magmalake/json_mlake.git", rev = "fe0bb72bbb6337df6ec0eb54ec0b37eaa55d9ca2" }
 # flare's threading is an adapter over threads.mojo (flare/runtime/_thread.mojo)
 # rather than its own pthread binding, so `threads` has to be importable to
-# compile flare at all. Pinned at threads' port to the same Mojo nightly.
-threads-mojo     = { git = "https://github.com/magmalake/threads.mojo.git", rev = "ab965180c3d6f54c6a371e794b7a782c00fe12d6" }
+# compile flare at all. Pinned at threads' port to the same Mojo release.
+threads-mojo     = { git = "https://github.com/magmalake/threads.mojo.git", rev = "2cffce1c2410d50abcb7aa251555fe4a47bfd3b0" }
 
 # g++ is a BUILD-time dep on Linux: the activation scripts
 # (flare/tls/ffi/build.sh, flare/http/ffi/build.sh) invoke g++ to compile
