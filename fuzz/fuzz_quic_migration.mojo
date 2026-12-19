@@ -89,17 +89,19 @@ def target(data: List[UInt8]) raises:
 
     var events = empty_events()
     var pos = 0
-    var spins = 0
+    var iter_guard = 0
     # Drain the buffer frame by frame; a malformed frame stops the
     # walk (the codec raised), which is a valid outcome.
-    while pos < n and spins < 4096:
-        spins += 1
+    while pos < n and iter_guard < 4096:
+        iter_guard += 1
         var rest = List[UInt8]()
         for i in range(pos, n):
             rest.append(data[i])
         var span = Span[UInt8, _](rest)
         try:
-            var consumed = handle_frame_buf(conn, span, UInt64(spins), events)
+            var consumed = handle_frame_buf(
+                conn, span, UInt64(iter_guard), events
+            )
             _assert(
                 consumed >= 1 and consumed <= len(rest),
                 "quic migration: consumed out of bounds",

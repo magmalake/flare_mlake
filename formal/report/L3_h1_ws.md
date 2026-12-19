@@ -77,6 +77,9 @@ File: `H1/Framing.lean`.
 | `framing_agrees` | For either `ows`, any `allowCL` and `maxBody`: if the parser accepts, the shipped reactor frames the request the same way. | proved |
 | `no_smuggling_strict` | Strict mode (`ows = false`): parser acceptance implies the same framing as the shipped reactor. | proved |
 | `lf_fixed_agrees` | The shipped reactor splits lines with the parser's LF splitter (`reactorLines`), so the two agree whenever the parser accepts. | proved |
+| `classify_chunked` | A Transfer-Encoding value whose list elements, stripped and lowercased with empty elements dropped, are exactly `chunked` is accepted (RFC 9110 §5.6.1). | proved |
+| `parserFraming_chunked`, `reactorFraming_chunked` | Completeness: well-formed field lines with a Transfer-Encoding that classifies as `chunked` and no Content-Length are framed as chunked, by the parser and the reactor. | proved |
+| `parserFraming_length`, `reactorFraming_length` | Completeness: well-formed field lines with no Transfer-Encoding and Content-Length values that all equal one `n` with `0 ≤ n ≤ maxBody` are framed by `n`, by both. | proved |
 
 ### Header values and the String invariant
 
@@ -88,6 +91,7 @@ File: `H1/FieldValue.lean`.
 |---|---|---|
 | `strict_value_ascii`, `strict_value_utf8` | In strict mode every accepted value is ASCII, and hence valid UTF-8 (RFC 3629 `WF`). | proved |
 | `fixed_value_utf8` | With the UTF-8 check (the shipped `valueAccepted`), every accepted value is valid UTF-8, with or without obs-text. | proved |
+| `valueOk_complete`, `valueAccepted_complete` | Completeness: a value of field-vchars, SP and HTAB (RFC 9110 §5.5) passes the byte check, ASCII only in strict mode; with obs-text the shipped check accepts it whenever it is valid UTF-8. | proved |
 
 ### WebSocket frame codec
 
@@ -161,7 +165,9 @@ Files: `H1/ClientChunked.lean`, `H1/ClientResponse.lean`.
 | `cDec_agree`, `framed_chunked_agrees` | On any buffer the shipped scanner accepts at `e`, the client decoder either raises or returns exactly the server decoder's bytes, reading nothing past `e`. So the pooled reader's chunked path is right. | proved |
 | `cRead_complete` | On the read-to-EOF path (`cRead`), a returned body is always a complete chunked body. | proved |
 | `parseStatus_delimited` | The code is three digits followed by SP or the end of the line (`CodeDelimited`). | proved |
+| `parseStatus_complete` | Completeness: `HTTP/<version> SP [whitespace] DIGIT{3}`, then SP or the end of the line, is accepted with that code, for any version without SP. | proved |
 | `splitGo_join`, `lfGo_join`, `headImpl_agrees` | With bare LF and empty lines refused, the head lines and body start equal those of the LF-recognising recipient. | proved |
+| `headImpl_complete` | Completeness: a head of nonempty lines without CR or LF, each ended by CRLF and closed by an empty line, is accepted with those lines and the body after it. | proved |
 | `canReuse_ok` | Reuse implies HTTP/1.1 without `close` (RFC 9112 §9.3). | proved |
 | `bufferedClose_safe` | The guard never returns a close-delimited TLS body that ended without close_notify, on the buffered and the streaming path. | proved |
 
@@ -219,7 +225,7 @@ File: `Ws/Close.lean`.
 - **Encoder trailers.** The encoder does not filter forbidden trailer names; trailers are chosen by the application, and flare's own client refuses them. `cDec_roundtrip` therefore assumes `ClientTrailersOK`, and every round trip assumes trailer lines without CR or LF (which `HeaderMap` guarantees).
 - **`scan_roundtrip`** assumes chunks below 2^60 bytes, because the scanner caps size lines at 16 hex digits (deliberate, see "Checked"), and trailer lines of at most `CHUNK_LINE_MAX` bytes (the H1-01 cap).
 - **The close model** works at the level of the application API: frames are values, and their encoding is covered by `Ws/Frame.lean`. The peer is arbitrary, since `CloseOK` quantifies over every trace.
-- **permessage-deflate is not modelled because flare does not implement it.** No handshake sends or accepts `Sec-WebSocket-Extensions`, and RSV1 is always refused, so there is no code to model.
+- **permessage-deflate is not yet modelled in Lean.** `flare/ws/permessage_deflate.mojo` and `flare/ws/extensions.mojo` implement the RFC 7692 codec and `Sec-WebSocket-Extensions` negotiation, though standalone `WsServer` does not negotiate extensions by default and refuses RSV1 frames unless opted in.
 - **WebSocket length bound.** `decode_encode` assumes payloads below 2^32. Larger payloads exceed any sane `max_payload`.
 - **UInt8 header bit facts** (`byte0_bits_all`, `byte1_bits_all`) are checked by kernel `decide` over `Fin 16 × Bool × Bool` and `Fin 128 × Bool`, not over strings.
 
@@ -503,6 +509,7 @@ After every flip, `git status --short flare/` showed none of my files. Other age
 - **`_parse_http_request` slicing past the end on early EOF.** This legacy path is reachable only from tests; `server.mojo` only re-exports it.
 - **The minimal parser skips validation.** This is by design (it is the documented fast path) and does not affect framing.
 - **The 18-digit Content-Length cap.** `parseCL_fits`: the value is < 10^18, so no Int64 overflow.
+- **Whitespace before a chunk extension.** RFC 9112 §7.1.1 allows BWS between the chunk size and `;` (`5 ;ext`), and RFC 9110 §5.6.3 asks recipients to parse it. The server's scanner (`scan_chunked_resume`, `parseSize`) refuses it as malformed, while flare's client decoder strips it (`cDec`). This is a deliberate fail-closed choice: a size line that two implementations read differently is a smuggling vector. It is a known interop gap, not a framing disagreement: the reactor and the parser both refuse, so no completeness theorem is stated for the chunked scanner against `lfScan`, whose size grammar is equally strict.
 - **Chunk-size Int64 wrap.** `parseSize_fits` covers every `max_body < 2^59`. A wrap needs a configured body limit of at least 2^59 bytes, which is a misconfiguration.
 - **Keep-alive.** `_wants_close` and the token-list issues are APP-02 and APP-03 in `L4_App/KeepAlive.lean`.
 - **Client framing (RFC 9112 §6.3).** `respFraming` implements §6.3 exactly for the cases it accepts (`framing_*_iff`). It is stricter where §6.3 allows recovery: it refuses TE together with CL, a repeated CL, and any TE other than exactly `chunked`. HEAD, 1xx, 204 and 304 never read a body (`framing_bodyless`).

@@ -1,0 +1,51 @@
+diff --git a/flare/grpc/client_stream.mojo b/flare/grpc/client_stream.mojo
+--- a/flare/grpc/client_stream.mojo
++++ b/flare/grpc/client_stream.mojo
+@@ -101,5 +101,5 @@
+         return handler.serve_client_streaming(ctx, messages)
+-    except:
++    except e:
+         return GrpcUnaryReply.err(
+-            GrpcStatus.err(GRPC_STATUS_INTERNAL, _HANDLER_RAISED)
++            GrpcStatus.err(GRPC_STATUS_INTERNAL, String(e))
+         )
+@@ -169,5 +169,5 @@
+         return handler.serve_bidi(ctx, messages)
+-    except:
++    except e:
+         return GrpcServerStreamReply.err(
+-            GrpcStatus.err(GRPC_STATUS_INTERNAL, _HANDLER_RAISED)
++            GrpcStatus.err(GRPC_STATUS_INTERNAL, String(e))
+         )
+diff --git a/flare/grpc/server.mojo b/flare/grpc/server.mojo
+--- a/flare/grpc/server.mojo
++++ b/flare/grpc/server.mojo
+@@ -476,7 +476,7 @@
+         except e:
+             return _outcome_from_reply(
+                 GrpcUnaryReply.err(
+-                    GrpcStatus.err(GRPC_STATUS_INTERNAL, _HANDLER_RAISED)
++                    GrpcStatus.err(GRPC_STATUS_INTERNAL, String(e))
+                 ),
+                 accept,
+             )
+@@ -496,7 +496,7 @@
+         except e:
+             return _outcome_from_reply(
+                 GrpcUnaryReply.err(
+-                    GrpcStatus.err(GRPC_STATUS_INTERNAL, _HANDLER_RAISED)
++                    GrpcStatus.err(GRPC_STATUS_INTERNAL, String(e))
+                 ),
+                 accept,
+             )
+diff --git a/flare/grpc/server_stream.mojo b/flare/grpc/server_stream.mojo
+--- a/flare/grpc/server_stream.mojo
++++ b/flare/grpc/server_stream.mojo
+@@ -141,5 +141,5 @@
+         )
+-    except:
++    except e:
+         return GrpcServerStreamReply.err(
+-            GrpcStatus.err(GRPC_STATUS_INTERNAL, _HANDLER_RAISED)
++            GrpcStatus.err(GRPC_STATUS_INTERNAL, String(e))
+         )

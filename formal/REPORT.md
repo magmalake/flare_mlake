@@ -43,9 +43,9 @@ flare's security documentation and its code (section 6).
 
 | | |
 |---|---|
-| Lean files | 161 (52550 lines) |
-| Theorems | 2602 |
-| Headline theorems in the axiom audit | 674 |
+| Lean files | 187 (60109 lines) |
+| Theorems | 3025 |
+| Headline theorems in the axiom audit | 736 |
 | Confirmed findings | 138 (6 high, 50 medium, 81 low, 1 info) |
 | Resolved (fix landed, regression test in `tests/`) | 138 of 138 |
 
@@ -549,7 +549,8 @@ Mojo: flare/http/hpack_huffman.mojo (`_hpack_table_code`,
 `_hpack_table_length`, `_make_canon_table`, `_make_canon_syms`,
 `_build_decode_lookup`, `huffman_encode`, `huffman_encoded_length`,
 `huffman_decode`); flare/http/hpack_huffman_simd.mojo (`_make_root_table`,
-`huffman_decode_simd`, `huffman_decode_dispatch`).
+`_make_long_limits`, `_long_code_lookup`, `huffman_decode_simd`,
+`huffman_decode_dispatch`).
 
 | Lean name | Statement | Status |
 |---|---|---|
@@ -559,6 +560,7 @@ Mojo: flare/http/hpack_huffman.mojo (`_hpack_table_code`,
 | `eos_all_ones`, `padding_not_code` | EOS is 30 one-bits; no code is a run of 1-7 one-bits | proved |
 | `canon_covers`, `tableLengthImpl_eq`, `canonSyms_eq`, `lookupImpl_spec` | the canonical decode tables built at compile time look up exactly the Appendix B code for every bit window | proved |
 | `encodeImpl_eq`, `encodedLengthImpl_eq` | the encoder loop computes the spec `encode` and its length | proved |
+| `longLookupImpl_eq`, `longLookupImpl_unpack` | the fast decoder's single lookup for codes of 9..30 bits returns what the per-length walk finds, for every accumulator width up to 63 bits | proved |
 | `decodeImpl_eq`, `decodeSimdImpl_eq` | the scalar and SIMD decoders compute `decodeFull`, including the partial output and error kind on failure | proved |
 | `decodeSimdImpl_eq_decodeImpl`, `decodeDispatch_eq` | the SIMD fast path and the dispatcher agree with the scalar decoder on every input | proved |
 | `okOnly_decodeImpl`, `okOnly_decodeSimdImpl`, `okOnly_decodeDispatch` | keeping only successful results, each decoder is `decode` | proved |
@@ -723,6 +725,20 @@ from a full ring every valid trace keeps every buffer accounted for, never
 overfills the ring, and refills it once every held completion is processed.
 The kernel is differential-tested against the Mojo code by the `formal/difftest`
 target `bufring_ledger.trace`.
+
+Strings flare hands C as NUL-terminated `char*` go through a second verified
+kernel, `Flare/Kernels/CStr.lean` (namespace `Flare.Kernels.CStr`), which
+mirrors `net/cstr.mojo` (`c_str_verdict`). It covers the TLS client and
+server paths, `getaddrinfo`, `inet_pton` and `unlink`. The spec defs are
+`cRead` (C reads the bytes before the first NUL) and `CrossOK` (pass exactly
+the strings C reads back unchanged, NULL only for an empty value where the
+parameter reads NULL as a default, `""` only where the parameter gives it a
+meaning). `verdict_ok` proves every verdict meets `CrossOK`;
+`cRead_append_nul`, `pass_exact` and `pass_complete` follow. That the
+stdlib's `as_c_string_span` appends one NUL is outside the proof, so the
+difftest target `cstr.cross` reads back what real libc sees (`strlen`,
+`memcpy`), including the empty `TlsConfig().ca_bundle` of issue #42, and
+`fuzz/fuzz_cstr.mojo` asserts the same properties under mozz.
 
 #### UringReactor wakeup (`UringWakeup.lean`)
 
@@ -1020,6 +1036,9 @@ File: `H1/Framing.lean`.
 | `framing_agrees` | For either `ows`, any `allowCL` and `maxBody`: if the parser accepts, the shipped reactor frames the request the same way. | proved |
 | `no_smuggling_strict` | Strict mode (`ows = false`): parser acceptance implies the same framing as the shipped reactor. | proved |
 | `lf_fixed_agrees` | The shipped reactor splits lines with the parser's LF splitter (`reactorLines`), so the two agree whenever the parser accepts. | proved |
+| `classify_chunked` | A Transfer-Encoding value whose list elements, stripped and lowercased with empty elements dropped, are exactly `chunked` is accepted (RFC 9110 §5.6.1). | proved |
+| `parserFraming_chunked`, `reactorFraming_chunked` | Completeness: well-formed field lines with a Transfer-Encoding that classifies as `chunked` and no Content-Length are framed as chunked, by the parser and the reactor. | proved |
+| `parserFraming_length`, `reactorFraming_length` | Completeness: well-formed field lines with no Transfer-Encoding and Content-Length values that all equal one `n` with `0 ≤ n ≤ maxBody` are framed by `n`, by both. | proved |
 
 #### Header values and the String invariant
 
@@ -1031,6 +1050,7 @@ File: `H1/FieldValue.lean`.
 |---|---|---|
 | `strict_value_ascii`, `strict_value_utf8` | In strict mode every accepted value is ASCII, and hence valid UTF-8 (RFC 3629 `WF`). | proved |
 | `fixed_value_utf8` | With the UTF-8 check (the shipped `valueAccepted`), every accepted value is valid UTF-8, with or without obs-text. | proved |
+| `valueOk_complete`, `valueAccepted_complete` | Completeness: a value of field-vchars, SP and HTAB (RFC 9110 §5.5) passes the byte check, ASCII only in strict mode; with obs-text the shipped check accepts it whenever it is valid UTF-8. | proved |
 
 #### WebSocket frame codec
 
@@ -1104,7 +1124,9 @@ Files: `H1/ClientChunked.lean`, `H1/ClientResponse.lean`.
 | `cDec_agree`, `framed_chunked_agrees` | On any buffer the shipped scanner accepts at `e`, the client decoder either raises or returns exactly the server decoder's bytes, reading nothing past `e`. So the pooled reader's chunked path is right. | proved |
 | `cRead_complete` | On the read-to-EOF path (`cRead`), a returned body is always a complete chunked body. | proved |
 | `parseStatus_delimited` | The code is three digits followed by SP or the end of the line (`CodeDelimited`). | proved |
+| `parseStatus_complete` | Completeness: `HTTP/<version> SP [whitespace] DIGIT{3}`, then SP or the end of the line, is accepted with that code, for any version without SP. | proved |
 | `splitGo_join`, `lfGo_join`, `headImpl_agrees` | With bare LF and empty lines refused, the head lines and body start equal those of the LF-recognising recipient. | proved |
+| `headImpl_complete` | Completeness: a head of nonempty lines without CR or LF, each ended by CRLF and closed by an empty line, is accepted with those lines and the body after it. | proved |
 | `canReuse_ok` | Reuse implies HTTP/1.1 without `close` (RFC 9112 §9.3). | proved |
 | `bufferedClose_safe` | The guard never returns a close-delimited TLS body that ended without close_notify, on the buffered and the streaming path. | proved |
 
@@ -1162,7 +1184,7 @@ File: `Ws/Close.lean`.
 - **Encoder trailers.** The encoder does not filter forbidden trailer names; trailers are chosen by the application, and flare's own client refuses them. `cDec_roundtrip` therefore assumes `ClientTrailersOK`, and every round trip assumes trailer lines without CR or LF (which `HeaderMap` guarantees).
 - **`scan_roundtrip`** assumes chunks below 2^60 bytes, because the scanner caps size lines at 16 hex digits (deliberate, see "Checked"), and trailer lines of at most `CHUNK_LINE_MAX` bytes (the H1-01 cap).
 - **The close model** works at the level of the application API: frames are values, and their encoding is covered by `Ws/Frame.lean`. The peer is arbitrary, since `CloseOK` quantifies over every trace.
-- **permessage-deflate is not modelled because flare does not implement it.** No handshake sends or accepts `Sec-WebSocket-Extensions`, and RSV1 is always refused, so there is no code to model.
+- **permessage-deflate is not yet modelled in Lean.** `flare/ws/permessage_deflate.mojo` and `flare/ws/extensions.mojo` implement the RFC 7692 codec and `Sec-WebSocket-Extensions` negotiation, though standalone `WsServer` does not negotiate extensions by default and refuses RSV1 frames unless opted in.
 - **WebSocket length bound.** `decode_encode` assumes payloads below 2^32. Larger payloads exceed any sane `max_payload`.
 - **UInt8 header bit facts** (`byte0_bits_all`, `byte1_bits_all`) are checked by kernel `decide` over `Fin 16 × Bool × Bool` and `Fin 128 × Bool`, not over strings.
 
@@ -1306,6 +1328,7 @@ Files: `H2/Conn.lean` (the model), `H2/ConnSpec.lean` (the RFC requirements and 
 | `shape_priority_idle`, `wuH_zero_idle` | A self-dependent PRIORITY or a zero-increment WINDOW_UPDATE on an idle stream is a connection error PROTOCOL_ERROR, not RST_STREAM (§5.1, §6.4). | proved |
 | `client_oversize` | In client role, a frame over the advertised maximum size is GOAWAY(FRAME_SIZE_ERROR), not a raise (§4.2). | proved |
 | `dataFinish_no_stream_wu` | No stream WINDOW_UPDATE is sent on a stream that the client's END_STREAM DATA closes (§5.1). | proved |
+| `dataFinish_end_stream_no_stream_wu` | In either role, a DATA frame carrying END_STREAM draws no stream WINDOW_UPDATE: the peer has ended its side. | proved |
 | `dataH_closed` | DATA on a closed or half-closed (remote) stream that flare did not reset is STREAM_CLOSED (§5.1). | proved |
 | `StreamScoped`, `dataH_stream_scoped` | In client role, DATA before the response HEADERS resets that stream with PROTOCOL_ERROR and leaves the connection up: no GOAWAY is sent (§8.1.1, a malformed response is a stream error). | proved |
 
@@ -1696,7 +1719,7 @@ Files: `Quic/TransportParams.lean`, `Quic/PeerParams.lean`.
 - `decode` / `decodeLoop` mirror `decode_transport_parameters` (`quic/transport_params.mojo`): the `varint(id) varint(len) value` loop, its truncation checks, the duplicate list and the per-id branches, including the initial_max_streams_* ≤ 2^60 bound (QUIC-10) and the preferred_address layout check `paValid` (QUIC-13). `readVar` mirrors `_read_param_varint`.
 - The spec `specDecode` is RFC 9000 §7.4 and §18: a TLV sequence with pairwise distinct ids, each value valid by §18.2, folded into the record. `specFrom` is the same spec processed one parameter at a time.
 - `clientCheck` mirrors `check_server_transport_params` (QUIC-12): presence scans of 0x00, 0x0f, 0x10 and 0x0d on the raw blob, next to the comparisons on the decoded record. `serverCheck` mirrors `transport_parameter_present` and `check_client_transport_params`, which the server runs on the client's blob once the 1-RTT keys are installed (`QuicListener._dispatch_crypto_frames`, `_client_params_ok`; QUIC-11). `clientSpec` and `serverSpec` are RFC 9000 §7.3 and §18.2, stated over the raw TLV list (`present`) so that an absent parameter differs from a zero-length one.
-- `encode`, `params` and `wire` mirror `encode_transport_parameters` and its three emitters `_emit_varint_param`, `_emit_bytes_param` and `_emit_flag_param`, for any varint encoder `enc` with `VarintCodec enc` (the same hypothesis as the H3 frame round trips; L1 discharges it for flare's `encode_varint`).
+- `encode`, `params` and `wire` mirror `encode_transport_parameters` and its three emitters `_emit_varint_param`, `_emit_bytes_param` and `_emit_flag_param`, for any varint encoder `enc` with `VarintCodec enc` (the same hypothesis as the H3 frame round trips). `H3/RealVarint.lean` discharges it for flare's `encode_varint`: `decVarint_eq` shows the H3 `decVarint` and `L1.QuicVarint.decode`, both models of `decode_varint`, agree, `realEnc_codec` and `realEnc_pos` show `L1.QuicVarint.encode` meets `VarintCodec` and `hpos`, and `real_decodeFrame_encode`, `real_decodeSettings_encode`, `real_emit_control_start`, `real_implOut_spec`, `real_tlvs_wire` and `real_encode_roundtrip` restate the six round trips on it.
 
 | Lean name | Statement | Status |
 |---|---|---|
@@ -2735,6 +2758,7 @@ some theorems use no axioms.
 | `Flare.L1.Huffman.canonTableImpl`, `canonSymsImpl`, `lookupImpl` | flare/http/hpack_huffman.mojo (`_make_canon_table`, `_make_canon_syms`, `_build_decode_lookup`) | `canonSyms_eq`, `canon_covers`, `lookupImpl_spec` | proved |
 | `Flare.L1.Huffman.encodeImpl`, `encodedLengthImpl` | flare/http/hpack_huffman.mojo (`huffman_encode`, `huffman_encoded_length`) | `encodeImpl_eq`, `encodedLengthImpl_eq` | proved |
 | `Flare.L1.Huffman.decodeImpl` | flare/http/hpack_huffman.mojo (`huffman_decode`) | `decodeImpl_eq`, `decodeImpl_encodeImpl`, `okOnly_decodeImpl` | proved |
+| `Flare.L1.Huffman.longLimitsImpl`, `longLookupImpl` | flare/http/hpack_huffman_simd.mojo (`_make_long_limits`, `_long_code_lookup`) | `longLimits_eq`, `longLookupImpl_eq`, `longLookupImpl_unpack` | proved |
 | `Flare.L1.Huffman.decodeSimdImpl`, `decodeDispatch` | flare/http/hpack_huffman_simd.mojo (`_make_root_table`, `huffman_decode_simd`, `huffman_decode_dispatch`) | `decodeSimdImpl_eq`, `decodeSimdImpl_eq_decodeImpl`, `decodeDispatch_eq`, `okOnly_decodeDispatch` | proved |
 
 ### 4.2 L2: OS-facing abstract machines (NET, RT)
@@ -2758,6 +2782,7 @@ some theorems use no axioms.
 | `Flare.L2.IoUring.cqeCount`, `reapCqe` | flare/runtime/io_uring_driver.mojo `IoUringDriver.cqe_count`, `reap_cqe` | `reap_count`, `reap_keeps_bound` | proved |
 | `Flare.L2.IoUring.pbufIdx` | flare/runtime/_pbuf_ring.mojo `_pbuf_ring_add` | `pbufIdx_wrap`, `pbuf_add_preserves_tail` | proved |
 | `Flare.Kernels.BufLedger.classify`, `Ledger.onFill`, `Ledger.onComplete` | flare/http/_bufring_ledger.mojo `classify_recv`, `BufLedger.on_fill`, `on_complete` | `classify_ok`, `run_conserved`, `run_inRing_le`, `run_drained` | proved; difftest `bufring_ledger.trace` |
+| `Flare.Kernels.CStr.verdict` | flare/net/cstr.mojo `c_str_verdict` | `verdict_ok`, `cRead_append_nul`, `pass_exact`, `pass_complete` | proved; difftest `cstr.cross`, fuzz `fuzz-cstr` |
 | `Flare.L2.UringWakeup.lazyArm`, `drain`, `poll` | flare/runtime/uring_reactor.mojo `UringReactor.poll`, `_try_arm_wakeup`, `_arm_wakeup_recv`, `_drain_into_tracking` | `poll_inv`, `poll_never_blocks_unarmed` | proved (RT-03, resolved) |
 | `Flare.L2.TimerWheel.init`, `schedule`, `cancel` | flare/runtime/timer_wheel.mojo `TimerWheel.__init__`, `schedule`, `cancel` | `inv_schedule`, `schedule_spec`, `cancel_spec` | proved |
 | `Flare.L2.TimerWheel.stepTick`, `drainOne`, `jump`, `jumpIds`, `rebucketOne`, `advance` | flare/runtime/timer_wheel.mojo `TimerWheel.advance`, `_jump` | `advance_spec`, `jump_equiv_ticks`, `run_nodup` | proved |
@@ -5979,6 +6004,7 @@ Suspicions that turned out not to be bugs, each with the theorem or argument tha
 - **`_parse_http_request` slicing past the end on early EOF.** This legacy path is reachable only from tests; `server.mojo` only re-exports it.
 - **The minimal parser skips validation.** This is by design (it is the documented fast path) and does not affect framing.
 - **The 18-digit Content-Length cap.** `parseCL_fits`: the value is < 10^18, so no Int64 overflow.
+- **Whitespace before a chunk extension.** RFC 9112 §7.1.1 allows BWS between the chunk size and `;` (`5 ;ext`), and RFC 9110 §5.6.3 asks recipients to parse it. The server's scanner (`scan_chunked_resume`, `parseSize`) refuses it as malformed, while flare's client decoder strips it (`cDec`). This is a deliberate fail-closed choice: a size line that two implementations read differently is a smuggling vector. It is a known interop gap, not a framing disagreement: the reactor and the parser both refuse, so no completeness theorem is stated for the chunked scanner against `lfScan`, whose size grammar is equally strict.
 - **Chunk-size Int64 wrap.** `parseSize_fits` covers every `max_body < 2^59`. A wrap needs a configured body limit of at least 2^59 bytes, which is a misconfiguration.
 - **Keep-alive.** `_wants_close` and the token-list issues are APP-02 and APP-03 in `L4_App/KeepAlive.lean`.
 - **Client framing (RFC 9112 §6.3).** `respFraming` implements §6.3 exactly for the cases it accepts (`framing_*_iff`). It is stricter where §6.3 allows recovery: it refuses TE together with CL, a repeated CL, and any TE other than exactly `chunked`. HEAD, 1xx, 204 and 304 never read a body (`framing_bodyless`).

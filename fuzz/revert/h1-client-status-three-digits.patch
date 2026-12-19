@@ -1,0 +1,12 @@
+diff --git a/flare/http/_client/parse.mojo b/flare/http/_client/parse.mojo
+--- a/flare/http/_client/parse.mojo
++++ b/flare/http/_client/parse.mojo
+@@ -285,8 +285,6 @@
+             raise NetworkError("non-numeric HTTP status code in: " + line)
+         code = code * 10 + (c - 48)
+     # status-code is exactly 3DIGIT (RFC 9112 sec 4): only SP, or the end of
+-    if rest.byte_length() > 3 and rest.unsafe_ptr()[unsafe_offset=3] != 32:
+-        raise NetworkError("HTTP status code not three digits: " + line)
+     var reason = String("")
+     if rest.byte_length() > 4:
+         reason = String(String(unsafe_from_utf8=rest.as_bytes()[4:]))

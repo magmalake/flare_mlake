@@ -7,7 +7,7 @@ syscall counter does not advance); a zero TTL re-resolves every time;
 never depends on external DNS.
 """
 
-from std.testing import assert_equal, assert_true
+from std.testing import TestSuite, assert_equal, assert_true
 
 from flare.dns import DnsCache
 
@@ -73,9 +73,9 @@ def test_cache_is_bounded() raises:
 
 
 def test_int_max_ttl_means_cache_forever() raises:
-    """NET-03: ``now + ttl_ms`` wrapped negative for ``ttl_ms = Int.MAX``,
+    """NET-03: ``now + ttl_ms`` wrapped negative for ``ttl_ms = Int.max``,
     so every entry was born expired and nothing was ever served."""
-    var c = DnsCache(ttl_ms=Int.MAX)
+    var c = DnsCache(ttl_ms=Int.max)
     _ = c.resolve("localhost")
     _ = c.resolve("localhost")
     assert_equal(c.resolve_count(), 1)
@@ -83,9 +83,9 @@ def test_int_max_ttl_means_cache_forever() raises:
 
 
 def test_ttl_that_overflows_the_expiry_still_caches() raises:
-    """NET-03: any TTL with ``now + ttl > Int.MAX`` must saturate rather
+    """NET-03: any TTL with ``now + ttl > Int.max`` must saturate rather
     than wrap (the monotonic clock is far above 1 ms)."""
-    var c = DnsCache(ttl_ms=Int.MAX - 1)
+    var c = DnsCache(ttl_ms=Int.max - 1)
     _ = c.resolve("localhost")
     _ = c.resolve("localhost")
     assert_equal(c.resolve_count(), 1)
@@ -93,10 +93,10 @@ def test_ttl_that_overflows_the_expiry_still_caches() raises:
 
 
 def test_saturated_expiries_are_still_evicted() raises:
-    """NET-03: with saturated expiries (all equal to ``Int.MAX``) the
+    """NET-03: with saturated expiries (all equal to ``Int.max``) the
     eviction scan must still pick a victim, or the cache outgrows
     ``max_entries``."""
-    var c = DnsCache(ttl_ms=Int.MAX, max_entries=2)
+    var c = DnsCache(ttl_ms=Int.max, max_entries=2)
     _ = c.resolve("127.0.0.1")
     _ = c.resolve("127.0.0.2")
     _ = c.resolve("127.0.0.3")
@@ -109,14 +109,4 @@ def test_saturated_expiries_are_still_evicted() raises:
 
 
 def main() raises:
-    test_within_ttl_no_second_syscall()
-    test_zero_ttl_always_resolves()
-    test_distinct_hosts_each_resolve()
-    test_invalidate_forces_resolve()
-    test_clear_drops_all()
-    test_names_match_case_insensitively()
-    test_cache_is_bounded()
-    test_int_max_ttl_means_cache_forever()
-    test_ttl_that_overflows_the_expiry_still_caches()
-    test_saturated_expiries_are_still_evicted()
-    print("test_dns_cache: 10 passed")
+    TestSuite.discover_tests[__functions_in_module()]().run()

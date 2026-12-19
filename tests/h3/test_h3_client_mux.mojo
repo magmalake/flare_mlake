@@ -19,6 +19,7 @@ from std.testing import assert_equal, assert_true, assert_raises
 
 from flare.http3 import (
     Http3ClientConnection,
+    Http3Response,
     encode_response_headers,
     encode_response_data,
 )
@@ -35,7 +36,10 @@ from flare.quic.frame import (
     encode_stream,
 )
 from flare.quic.server import QuicListener, QuicServerConfig
+from flare.quic.state import CONN_STATE_DRAINING
+from flare.net import IpAddr, SocketAddr
 from flare.tls import RustlsQuicConnector
+from flare.udp import UdpSocket
 
 
 comptime _FIXDIR: String = "tests/tls/fixtures/rustls-quic-client/"
@@ -246,7 +250,199 @@ def test_stream_error_preserves_other_responses_in_same_packet() raises:
         h3.close()
 
 
+def _bravo_frames(sid: UInt64) raises -> List[UInt8]:
+    var response = List[UInt8]()
+    encode_response_headers(200, List[QpackHeader](), response)
+    var body = _body("bravo")
+    encode_response_data(Span(body), response)
+    var frames = List[UInt8]()
+    encode_stream(StreamFrame(sid, 0, response^, True), frames)
+    return frames^
+
+
+def test_1rtt_packet_built_in_place_after_existing_bytes() raises:
+    """A packet sealed at the tail of a buffer leaves the bytes before it
+    alone, reports exactly what it appended, and decrypts on the peer."""
+    var server = _bind_server()
+    var client = _drive_handshake(server)
+    var h3 = Http3ClientConnection(client^)
+    var sid = h3.request(
+        "GET", "https", "example.com", "/", List[QpackHeader](), List[UInt8]()
+    )
+    _ = server.tick(timeout_ms=50)
+    var out: List[UInt8] = [0xEE, 0xEE, 0xEE, 0xEE, 0xEE, 0xEE, 0xEE]
+    var pn = server.connections[0].tx_1rtt_pn
+    var n = server._seal_1rtt_into(0, _bravo_frames(sid), out)
+    assert_true(n > 0)
+    assert_equal(len(out), 7 + n)
+    for i in range(7):
+        assert_equal(out[i], UInt8(0xEE))
+    assert_equal(server.connections[0].tx_1rtt_pn, pn + 1)
+    var peer = server.peer_addrs[0]
+    _ = server.send_to(Span(out)[7:], peer)
+    for _ in range(20):
+        _ = h3.poll_responses(timeout_ms=50)
+        if h3.head_ready(sid):
+            break
+    var got = h3.take_if_complete(sid)
+    assert_true(Bool(got), "the peer decrypted the packet")
+    assert_equal(got.value().status, 200)
+    assert_equal(String(unsafe_from_utf8=Span(got.value().body)), "bravo")
+    server.close()
+    h3.close()
+
+
+def test_1rtt_packet_failure_leaves_buffer_and_state_alone() raises:
+    """A payload too short for the header-protection sample raises before
+    anything is written, consumes no packet number and records nothing;
+    a draining connection appends nothing."""
+    var server = _bind_server()
+    var client = _drive_handshake(server)
+    var out: List[UInt8] = [1, 2, 3]
+    var pn = server.connections[0].tx_1rtt_pn
+    var outstanding = server.loss[0].outstanding()
+    var in_flight = server.loss[0].bytes_in_flight
+    var one: List[UInt8] = [0x01]
+    with assert_raises(contains="too short"):
+        _ = server._seal_1rtt_into(0, one^, out, ack_eliciting=True)
+    assert_equal(len(out), 3)
+    assert_equal(out[2], UInt8(3))
+    assert_equal(server.connections[0].tx_1rtt_pn, pn)
+    assert_equal(server.loss[0].outstanding(), outstanding)
+    assert_equal(server.loss[0].bytes_in_flight, in_flight)
+
+    server.connections[0].conn.state = CONN_STATE_DRAINING
+    var ping: List[UInt8] = [0x01, 0, 0, 0, 0, 0, 0, 0]
+    var n = server._seal_1rtt_into(0, ping^, out, ack_eliciting=True)
+    assert_equal(n, 0)
+    assert_equal(len(out), 3)
+    assert_equal(server.connections[0].tx_1rtt_pn, pn)
+    server.close()
+    client.close()
+
+
+def test_failed_build_leaves_the_send_batch_intact() raises:
+    """A datagram that fails to build leaves the datagrams already
+    queued for one send as they were, and they still go out sealed."""
+    var server = _bind_server()
+    var client = _drive_handshake(server)
+    var h3 = Http3ClientConnection(client^)
+    var sid = h3.request(
+        "GET", "https", "example.com", "/", List[QpackHeader](), List[UInt8]()
+    )
+    _ = server.tick(timeout_ms=50)
+    var peer = server.peer_addrs[0]
+    server._gso_active = True
+    assert_true(server._emit_1rtt(0, _bravo_frames(sid), peer))
+    assert_equal(server._gso_count, 1)
+    var queued = len(server._gso_buf)
+    var pn = server.connections[0].tx_1rtt_pn
+    var one: List[UInt8] = [0x01]
+    with assert_raises(contains="too short"):
+        _ = server._emit_1rtt(0, one^, peer)
+    assert_equal(server._gso_count, 1)
+    assert_equal(len(server._gso_buf), queued)
+    assert_equal(server.connections[0].tx_1rtt_pn, pn)
+    server._flush_gso()
+    server._gso_active = False
+    assert_equal(server._gso_count, 0)
+    assert_equal(len(server._gso_buf), 0)
+    for _ in range(20):
+        _ = h3.poll_responses(timeout_ms=50)
+        if h3.head_ready(sid):
+            break
+    var got = h3.take_if_complete(sid)
+    assert_true(Bool(got), "the queued datagram reached the peer")
+    assert_equal(String(unsafe_from_utf8=Span(got.value().body)), "bravo")
+    server.close()
+    h3.close()
+
+
+def test_batched_drain_counts_exactly_the_bytes_sent() raises:
+    """A response large enough to go out as a batched send (and, with
+    GSO off, one datagram at a time): the bytes counted in flight equal
+    the bytes of the datagrams that reached the peer, and the peer
+    decrypts every one into the exact body."""
+    _drain_and_count(gso=True)
+    _drain_and_count(gso=False)
+
+
+def _drain_and_count(gso: Bool) raises:
+    var server = _bind_server()
+    if not gso:
+        server._gso_ok = False
+    var client = _drive_handshake(server)
+    var client_addr = client.local_addr()
+    var h3 = Http3ClientConnection(client^)
+    var sid = h3.request(
+        "GET", "https", "example.com", "/", List[QpackHeader](), List[UInt8]()
+    )
+    var ready = List[Int]()
+    for _ in range(40):
+        _ = server.tick(timeout_ms=20)
+        ready = server.take_http3_completed_streams(0)
+        if len(ready) > 0:
+            break
+    assert_equal(len(ready), 1)
+    _ = server.take_http3_request(0, ready[0])
+    # Point the server at a tap socket for one drain, forwarding what it
+    # receives to the client.
+    var tap = UdpSocket.bind(SocketAddr(IpAddr.localhost(), UInt16(0)))
+    tap.set_recv_buffer(8 << 20)
+    var real_peer = server.peer_addrs[0]
+    server.peer_addrs[0] = tap.local_addr()
+    var size = 100_000
+    var resp = ok("")
+    resp.body = List[UInt8](capacity=size)
+    for i in range(size):
+        resp.body.append(UInt8(i % 251))
+    var before = server.loss[0].bytes_in_flight
+    server.emit_http3_response(0, ready[0], resp^)
+    _ = server.drain_all_egress()
+    var counted = Int(server.loss[0].bytes_in_flight - before)
+    server.peer_addrs[0] = real_peer
+    assert_equal(server._gso_count, 0)
+    assert_equal(len(server._gso_buf), 0)
+    assert_true(server._gso_buf.capacity() > 0, "the send buffer is kept")
+    # PMTU probes are larger than the current path MTU and are kept out
+    # of the congestion window on purpose (RFC 9002 sec 14.4).
+    var mtu = server.connections[0].pmtu.current
+    var buf = List[UInt8](length=65536, fill=0)
+    var received = 0
+    var count = 0
+    for _ in range(4096):
+        try:
+            var r = tap.try_recv_from(Span[UInt8, _](buf))
+            if r[0] <= mtu:
+                received += r[0]
+                count += 1
+            _ = tap.send_to(Span[UInt8, _](buf)[: r[0]], client_addr)
+        except:
+            break
+    assert_true(count >= 2, "several datagrams in one drain")
+    assert_equal(counted, received)
+    var got = Optional[Http3Response]()
+    for _ in range(400):
+        _ = h3.poll_responses(timeout_ms=5)
+        _ = server.tick(timeout_ms=1)
+        _ = server.drain_all_egress()
+        got = h3.take_if_complete(sid)
+        if got:
+            break
+    assert_true(Bool(got), "the response completed")
+    assert_equal(len(got.value().body), size)
+    for i in range(size):
+        if got.value().body[i] != UInt8(i % 251):
+            raise Error("body differs at byte " + String(i))
+    server.close()
+    h3.close()
+
+
 def main() raises:
     test_two_concurrent_requests()
     test_stream_error_preserves_other_responses_in_same_packet()
-    print("test_h3_client_mux: 2 passed")
+    test_1rtt_packet_built_in_place_after_existing_bytes()
+    test_1rtt_packet_failure_leaves_buffer_and_state_alone()
+    test_failed_build_leaves_the_send_batch_intact()
+    test_batched_drain_counts_exactly_the_bytes_sent()
+    print("test_h3_client_mux: 6 passed")

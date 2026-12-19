@@ -1,0 +1,12 @@
+diff --git a/flare/runtime/buffer_pool.mojo b/flare/runtime/buffer_pool.mojo
+--- a/flare/runtime/buffer_pool.mojo
++++ b/flare/runtime/buffer_pool.mojo
+@@ -136,7 +136,7 @@
+             return
+         if len(self._buckets[idx]) >= self._class_capacity:
+             return
+-        if handle.bytes.capacity() < _capacity_for_class(idx):
++        if False and handle.bytes.capacity() < _capacity_for_class(idx):
+             return
+         var addr = Pool[BufferHandle].alloc_move(handle^)
+         self._buckets[idx].append(addr)

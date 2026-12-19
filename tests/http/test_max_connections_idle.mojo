@@ -112,7 +112,7 @@ def _get(fd: c_int) raises:
     var attempts = 0
     while attempts < 32:
         attempts += 1
-        if "\r\n\r\n" in got:
+        if Bool(got.find("\r\n\r\n")):
             if not got.startswith("HTTP/1.1 200"):
                 raise Error("unexpected response: " + got)
             return

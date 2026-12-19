@@ -1,0 +1,18 @@
+diff --git a/flare/http2/hpack.mojo b/flare/http2/hpack.mojo
+--- a/flare/http2/hpack.mojo
++++ b/flare/http2/hpack.mojo
+@@ -568,3 +568,3 @@
+                     h = self.dynamic[d].copy()
+-                if budget > 0:
++                if budget > 0 and off < n:
+                     decoded += h.name.byte_length() + h.value.byte_length() + 32
+@@ -592,3 +592,3 @@
+                 var val = self._decode_str(buf, off)
+-                if budget > 0:
++                if budget > 0 and off < n:
+                     decoded += name.byte_length() + val.byte_length() + 32
+@@ -632,3 +632,3 @@
+                 var val = self._decode_str(buf, off)
+-                if budget > 0:
++                if budget > 0 and off < n:
+                     decoded += name.byte_length() + val.byte_length() + 32

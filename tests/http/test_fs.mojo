@@ -241,6 +241,232 @@ def test_fileserver_sets_last_modified() raises:
     assert_true(lm.endswith(" GMT"), lm)
 
 
+# ── precompressed siblings (opt-in) ────────────────────────────────────────
+
+
+def _precompressed_site(name: String) raises -> String:
+    var dir = _tmpdir(name)
+    _write(dir + "/app.css", "body{color:red}")
+    _write(dir + "/app.css.br", "BR!")
+    _write(dir + "/app.css.gz", "GZIP!")
+    return dir^
+
+
+def _ae_get(url: String, ae: String) raises -> Request:
+    var req = Request(method=Method.GET, url=url)
+    if ae.byte_length() > 0:
+        req.headers.set("Accept-Encoding", ae)
+    return req^
+
+
+def test_precompressed_serves_br_when_preferred() raises:
+    var fs = FileServer.new(_precompressed_site("p1"), precompressed=True)
+    var resp = fs.serve(_ae_get("/app.css", "br;q=1, gzip;q=0.8"))
+    assert_equal(resp.status, 200)
+    assert_equal(resp.text(), "BR!")
+    assert_equal(resp.headers.get("content-encoding"), "br")
+    assert_equal(resp.headers.get("content-type"), "text/css; charset=utf-8")
+    assert_equal(resp.headers.get("content-length"), "3")
+    assert_equal(resp.headers.get("vary"), "Accept-Encoding")
+    assert_false(resp.headers.contains("accept-ranges"))
+
+
+def test_precompressed_index_and_query_use_resolved_path() raises:
+    var dir = _tmpdir("p9")
+    _write(dir + "/index.html", "<h1>i</h1>")
+    _write(dir + "/index.html.br", "IDX-BR")
+    var fs = FileServer.new(dir, precompressed=True)
+    var idx = fs.serve(_ae_get("/", "br"))
+    assert_equal(idx.text(), "IDX-BR")
+    assert_equal(idx.headers.get("content-type"), "text/html; charset=utf-8")
+    var fs2 = FileServer.new(_precompressed_site("p9b"), precompressed=True)
+    assert_equal(fs2.serve(_ae_get("/app.css?v=2", "br")).text(), "BR!")
+
+
+def test_precompressed_error_responses_carry_vary() raises:
+    var fs = FileServer.new(_precompressed_site("p10"), precompressed=True)
+    var miss = fs.serve(_ae_get("/nope.css", "br"))
+    assert_equal(miss.status, 404)
+    assert_equal(miss.headers.get("vary"), "Accept-Encoding")
+    var req = _ae_get("/app.css", "br")
+    req.headers.set("Range", "bytes=99-")
+    var bad = fs.serve(req)
+    assert_equal(bad.status, 416)
+    assert_equal(bad.headers.get("content-range"), "bytes */15")
+    assert_equal(bad.headers.get("vary"), "Accept-Encoding")
+
+
+def test_precompressed_gzip_when_br_missing_or_less_preferred() raises:
+    var dir = _tmpdir("p2")
+    _write(dir + "/a.js", "identity")
+    _write(dir + "/a.js.gz", "GZ")
+    var fs = FileServer.new(dir, precompressed=True)
+    var resp = fs.serve(_ae_get("/a.js", "br, gzip;q=0.5"))
+    assert_equal(resp.text(), "GZ")
+    assert_equal(resp.headers.get("content-encoding"), "gzip")
+    var fs2 = FileServer.new(_precompressed_site("p2b"), precompressed=True)
+    var r2 = fs2.serve(_ae_get("/app.css", "br;q=0.2, gzip"))
+    assert_equal(r2.text(), "GZIP!")
+    assert_equal(r2.headers.get("content-encoding"), "gzip")
+
+
+def test_precompressed_refused_codings_serve_identity() raises:
+    var fs = FileServer.new(_precompressed_site("p3"), precompressed=True)
+    var forms = List[String]()
+    forms.append("")
+    forms.append("deflate")
+    forms.append("br;q=0, gzip;q=0")
+    forms.append("identity, br;q=0")
+    forms.append("*;q=0")
+    for i in range(len(forms)):
+        var resp = fs.serve(_ae_get("/app.css", forms[i]))
+        assert_equal(resp.status, 200)
+        assert_equal(resp.text(), "body{color:red}", forms[i])
+        assert_false(resp.headers.contains("content-encoding"))
+        assert_equal(resp.headers.get("vary"), "Accept-Encoding")
+
+
+def test_precompressed_identity_q0_picks_a_sibling() raises:
+    var fs = FileServer.new(_precompressed_site("p4"), precompressed=True)
+    var resp = fs.serve(_ae_get("/app.css", "identity;q=0, gzip"))
+    assert_equal(resp.text(), "GZIP!")
+    assert_equal(resp.headers.get("content-encoding"), "gzip")
+
+
+def test_precompressed_range_slices_identity() raises:
+    var fs = FileServer.new(_precompressed_site("p5"), precompressed=True)
+    var req = _ae_get("/app.css", "br")
+    req.headers.set("Range", "bytes=0-3")
+    var resp = fs.serve(req)
+    assert_equal(resp.status, 206)
+    assert_equal(resp.text(), "body")
+    assert_equal(resp.headers.get("content-range"), "bytes 0-3/15")
+    assert_false(resp.headers.contains("content-encoding"))
+    assert_equal(resp.headers.get("vary"), "Accept-Encoding")
+
+
+def test_precompressed_head_reports_sibling_length() raises:
+    var fs = FileServer.new(_precompressed_site("p6"), precompressed=True)
+    var req = Request(method=Method.HEAD, url="/app.css")
+    req.headers.set("Accept-Encoding", "gzip")
+    var resp = fs.serve(req)
+    assert_equal(resp.status, 200)
+    assert_equal(len(resp.body), 0)
+    assert_equal(resp.headers.get("content-length"), "5")
+    assert_equal(resp.headers.get("content-encoding"), "gzip")
+
+
+def test_precompressed_sibling_symlink_out_of_root_serves_identity() raises:
+    from std.ffi import external_call, c_int
+
+    var outside = _tmpdir("p7_outside")
+    _write(outside + "/secret.br", "SECRET")
+    var dir = _tmpdir("p7")
+    _write(dir + "/page.html", "<p>page</p>")
+    var link = dir + "/page.html.br"
+    if not os_path.exists(link):
+        var target = outside + "/secret.br"
+        var link_c = link.copy()
+        _ = external_call["symlink", c_int](
+            target.as_c_string_span(), link_c.as_c_string_span()
+        )
+    var fs = FileServer.new(dir, precompressed=True)
+    var resp = fs.serve(_ae_get("/page.html", "br"))
+    assert_equal(resp.status, 200)
+    assert_equal(resp.text(), "<p>page</p>")
+    assert_false(resp.headers.contains("content-encoding"))
+
+
+def test_precompressed_sibling_never_replaces_missing_file() raises:
+    var dir = _tmpdir("p8")
+    _write(dir + "/only.js.br", "BR")
+    var fs = FileServer.new(dir, precompressed=True)
+    assert_equal(fs.serve(_ae_get("/only.js", "br")).status, 404)
+
+
+# ── root resolution ────────────────────────────────────────────────────────
+
+
+def _symlink(target: String, link: String) raises:
+    """Point ``link`` at ``target``, replacing an earlier link."""
+    from std.ffi import external_call, c_int
+
+    var t = target.copy()
+    var l = link.copy()
+    _ = external_call["unlink", c_int](l.as_c_string_span())
+    if (
+        external_call["symlink", c_int](
+            t.as_c_string_span(), l.as_c_string_span()
+        )
+        != 0
+    ):
+        raise Error("symlink failed: " + link)
+
+
+def _get_status(fs: FileServer, url: String) raises -> Int:
+    return fs.serve(Request(method=Method.GET, url=url)).status
+
+
+def test_repointed_root_does_not_reach_back_into_the_old_one() raises:
+    # Root ``link -> a``, then ``link -> b``: a symlink in ``b`` to a file
+    # in ``a`` leaves the current root, even though ``a`` was the root.
+    var a = _tmpdir("r1_a")
+    var b = _tmpdir("r1_b")
+    _write(a + "/secret.txt", "old root")
+    _write(b + "/ok.txt", "new root")
+    var link = String("/tmp/flare_fs_test_r1_root")
+    _symlink(a, link)
+    var fs = FileServer.new(link)
+    assert_equal(_get_status(fs, "/secret.txt"), 200)
+    _symlink(b, link)
+    _symlink(a + "/secret.txt", b + "/back.txt")
+    assert_equal(_get_status(fs, "/ok.txt"), 200)
+    assert_equal(_get_status(fs, "/back.txt"), 404)
+    assert_equal(_get_status(fs, "/secret.txt"), 404)
+
+
+def test_reassigned_root_is_checked_against_itself() raises:
+    var dir = _tmpdir("r4")
+    var sub = _tmpdir("r4/sub")
+    _write(dir + "/up.txt", "outside the new root")
+    _write(sub + "/in.txt", "in")
+    _symlink(dir + "/up.txt", sub + "/up.txt")
+    var fs = FileServer.new(dir)
+    assert_equal(_get_status(fs, "/sub/up.txt"), 200)
+    fs.root = sub
+    assert_equal(_get_status(fs, "/in.txt"), 200)
+    assert_equal(_get_status(fs, "/up.txt"), 404)
+
+
+def test_root_symlink_retargeted_after_new_serves_the_new_target() raises:
+    var v1 = _tmpdir("r5_v1")
+    var v2 = _tmpdir("r5_v2")
+    _write(v1 + "/x.txt", "one")
+    _write(v2 + "/x.txt", "two")
+    var link = String("/tmp/flare_fs_test_r5_current")
+    _symlink(v1, link)
+    var fs = FileServer.new(link)
+    assert_equal(
+        fs.serve(Request(method=Method.GET, url="/x.txt")).text(), "one"
+    )
+    _symlink(v2, link)
+    assert_equal(
+        fs.serve(Request(method=Method.GET, url="/x.txt")).text(), "two"
+    )
+
+
+def test_root_set_without_new_is_served_and_confined() raises:
+    var dir = _tmpdir("r6")
+    var outside = _tmpdir("r6_outside")
+    _write(dir + "/d.txt", "d")
+    _write(outside + "/s.txt", "secret")
+    _symlink(outside + "/s.txt", dir + "/s.txt")
+    var fs = FileServer()
+    fs.root = dir
+    assert_equal(fs.serve(Request(method=Method.GET, url="/d.txt")).text(), "d")
+    assert_equal(_get_status(fs, "/s.txt"), 404)
+
+
 def main() raises:
     test_parse_range_simple()
     test_parse_range_open_ended()
@@ -264,4 +490,18 @@ def main() raises:
     test_fileserver_method_not_allowed()
     test_fileserver_invalid_range_returns_416()
     test_fileserver_index_html_for_dir()
-    print("test_fs: 22 passed")
+    test_precompressed_serves_br_when_preferred()
+    test_precompressed_gzip_when_br_missing_or_less_preferred()
+    test_precompressed_refused_codings_serve_identity()
+    test_precompressed_identity_q0_picks_a_sibling()
+    test_precompressed_range_slices_identity()
+    test_precompressed_head_reports_sibling_length()
+    test_precompressed_sibling_symlink_out_of_root_serves_identity()
+    test_precompressed_sibling_never_replaces_missing_file()
+    test_precompressed_index_and_query_use_resolved_path()
+    test_precompressed_error_responses_carry_vary()
+    test_repointed_root_does_not_reach_back_into_the_old_one()
+    test_reassigned_root_is_checked_against_itself()
+    test_root_symlink_retargeted_after_new_serves_the_new_target()
+    test_root_set_without_new_is_served_and_confined()
+    print("test_fs: 36 passed")

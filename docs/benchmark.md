@@ -1172,6 +1172,113 @@ meet that bar; the harnesses above produce the tables unchanged once run
 on such a host. The headline plaintext tables in this doc were captured
 on the EPYC 7R32 dev-box under those conditions.
 
+### Allocation census and held-connection memory
+
+Two measurement tasks report cost that throughput numbers do not:
+heap allocator calls per request, and resident memory per idle held
+connection.
+
+```bash
+pixi run --environment bench bench-alloc-census   # six workloads, ~1 min
+pixi run --environment bench bench-conn-memory    # 10k idle connections, cleartext + TLS
+```
+
+**Allocation census** ([`benchmark/scripts/alloc_census.sh`](../benchmark/scripts/alloc_census.sh)).
+A C interposition shim (`benchmark/alloc_shim.c`, loaded with
+`LD_PRELOAD`) wraps `malloc`/`calloc`/`realloc` and the aligned
+allocator family in the **server process only** and bumps counters in a
+small shared file. The Mojo runtime does not allocate through the libc
+family: a compiled program reaches the compiler runtime's
+`KGEN_CompilerRT_AlignedAlloc`/`AlignedFree`, so the shim interposes
+those two entry points as well. The AOT server and client processes are
+built by the task.
+
+Each of the six workloads (HTTP/1.1, HTTP/2 via h2c prior knowledge,
+and HTTP/3, each serving a dynamic `Hello, World!` body and a static
+file) runs a warmup, then the driver snapshots the counters while the
+server is idle, releases a fixed number of measured requests, and
+snapshots again. The difference divided by the request count is
+`allocations_per_request`. `free` calls are counted for balance but not
+in the total.
+
+HTTP/1.1 and HTTP/2 are measured over a real loopback connection. Each
+measured request is separated from the previous one by a short gap, so
+it starts from a quiet connection; without that, overlap between the
+client's next write and the server's response tail moves a varying
+number of allocator calls into the window and the count is not
+reproducible. HTTP/3 is replayed through the server's in-process
+`Http3Connection`: a live QUIC exchange cannot repeat the same
+per-request count, because ACK coalescing, packet batching and pacing
+move calls between requests. The replay keeps the request headers,
+dispatch and response encoding and drops that transport timing, so the
+HTTP/3 number is not on the same transport layer as the h1/h2 rows. The
+other two rows include the TCP reactor's per-request work. The driver
+runs the replay twice, once with the request loop and once with setup
+only, and subtracts the second total from the first, so process startup
+and setup cancel instead of racing the measurement window.
+
+The shim first proves itself: one fresh server process exits
+immediately and one runs a fixed allocation loop, three times each. The
+startup and loop counts must each be stable, and the loop must add
+allocator calls on top of startup; otherwise the runtime is not
+allocating through the interposed symbols and the run aborts. A run is
+all-or-nothing: any non-2xx, missing snapshot, short counter file or
+negative delta writes no JSON. Since the count is a call count, it does
+not depend on the assert mode, but the record states the build flags it
+used (`-D ASSERT=none`).
+
+Each workload appends one flat record to
+`benchmark/results/alloc_census.jsonl`:
+
+```json
+{"tool":"alloc_census","workload":"h1-dynamic","protocol":"HTTP/1.1",
+ "static":false,"requests":200,"allocations_total":N,
+ "allocations_per_request":X,"malloc_calls":a,"calloc_calls":b,
+ "realloc_calls":c,"aligned_calls":d,"free_calls":e,
+ "build_flags":"-D ASSERT=none"}
+```
+
+**Held-connection memory** ([`benchmark/scripts/conn_memory.sh`](../benchmark/scripts/conn_memory.sh)).
+The task builds the benchmark server ([`benchmark/baselines/flare/main.mojo`](../benchmark/baselines/flare/main.mojo))
+and holds 10 000 idle connections against it, once cleartext and once
+with TLS terminated in-process. No request bytes are sent, so this
+measures accept-path state plus, for TLS, the session state: the
+*held-idle* cost, deliberately distinct from the census's
+active-request cost. The connect ramp stays below the listener's accept
+backlog (128); a deeper burst would leave the tail of the connections
+established in the client but never accepted, and the tool fails on the
+server's descriptor count rather than reporting a memory number for
+sockets that do not exist.
+
+Per connection it reports the server's resident-KiB growth
+(`VmRSS` after the ramp minus a settled baseline, divided by the
+connection count) and, separately, the kernel's TCP-buffer share from
+`/proc/net/sockstat` (`TCP: ... mem`, pages). That counter covers both
+loopback endpoints, so the table labels the pair total and the record
+carries a half share as `kernel_kib_per_conn` with
+`kernel_method:"sockstat_tcp_mem_pages/2"`. It does not include
+socket-slab or file-descriptor-table memory. The task fails without
+writing JSON if fewer than the requested connections are accepted or
+the server's RSS does not grow.
+
+The run appends one flat record to
+`benchmark/results/conn_memory.jsonl`:
+
+```json
+{"tool":"conn_memory","connections":10000,
+ "cleartext_kib_per_conn":C,"tls_kib_per_conn":T,
+ "cleartext_rss_kib":...,"tls_rss_kib":...,
+ "kernel_method":"sockstat_tcp_mem_pages/2",
+ "kernel_pair_kib_per_conn":P,"kernel_kib_per_conn":K,"fd_limit":...}
+```
+
+Both tools run entirely in the benchmark tree and change nothing under
+`flare/`; the census server keeps the default parser, limits and
+error policy, with only the benchmark timeouts disabled. The memory
+tool is Linux-only (it reads `/proc`); the census runs anywhere
+`LD_PRELOAD`/`DYLD_INSERT_LIBRARIES` and a C compiler are available.
+Raw records land under `benchmark/results/` and are not tracked.
+
 ### Production / bench build flags
 
 The headline numbers above use the same compiler posture as
@@ -1194,7 +1301,7 @@ assert-mode hierarchy + the sanitizer harness.)
 
 For production deployments, **use the same shape**: build
 with `mojo build -D ASSERT=none` and run the resulting binary.
-The `mojo run my_app.mojo` JIT path keeps the safety asserts
+A default `mojo build` (no `-D ASSERT=none`) keeps the safety asserts
 on, which is fine for development (catches use-after-free,
 EBADF, EFAULT in the FFI layer before they become silent
 kernel-mode UB) but adds a measurable per-event tax on the

@@ -10,6 +10,7 @@ import Flare.L3_Protocol.Quic.LossRecovery
 import Flare.L3_Protocol.Quic.TransportParams
 import Flare.L3_Protocol.Quic.PeerParams
 import Flare.L3_Protocol.Quic.Timers
+import Flare.L3_Protocol.Quic.Rfc9002And0Rtt
 import Flare.L3_Protocol.Qpack.Ric
 import Flare.L3_Protocol.Qpack.Table
 import Flare.L3_Protocol.Qpack.FieldSection
@@ -19,6 +20,7 @@ import Flare.L3_Protocol.H3.RequestReader
 import Flare.L3_Protocol.H3.Grammar
 import Flare.L3_Protocol.H3.Control
 import Flare.L3_Protocol.H3.ControlStart
+import Flare.L3_Protocol.H3.RealVarint
 
 /-!
 # L3: QUIC, QPACK and HTTP/3

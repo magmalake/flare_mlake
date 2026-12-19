@@ -1,0 +1,8 @@
+diff --git a/flare/qpack/codec.mojo b/flare/qpack/codec.mojo
+--- a/flare/qpack/codec.mojo
++++ b/flare/qpack/codec.mojo
+@@ -40,3 +40,3 @@
+     used += UInt64(name_len) + UInt64(value_len) + 32
+-    if used > limit:
++    if False and used > limit:
+         raise Error(QPACK_FIELD_SECTION_TOO_LARGE)

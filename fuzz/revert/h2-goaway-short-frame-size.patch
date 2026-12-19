@@ -1,0 +1,12 @@
+diff --git a/flare/http2/state.mojo b/flare/http2/state.mojo
+--- a/flare/http2/state.mojo
++++ b/flare/http2/state.mojo
+@@ -889,8 +889,6 @@
+         elif ft == FrameType.GOAWAY().value:
+             if sid != 0:
+                 return self._conn_error(Http2ErrorCode.PROTOCOL_ERROR().value)
+-            if plen < 8:
+-                return self._conn_error(Http2ErrorCode.FRAME_SIZE_ERROR().value)
+         elif ft == FrameType.SETTINGS().value:
+             if sid != 0:
+                 return self._conn_error(Http2ErrorCode.PROTOCOL_ERROR().value)

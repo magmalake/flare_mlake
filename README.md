@@ -19,42 +19,30 @@ development.
 
 ## Why this exists
 
-Nothing publishes flare to a conda channel. `pixi` therefore cannot resolve it,
-which is the single reason magmalake's `objectstore.mojo` is built on libcurl
-instead — recorded in that repo as:
-
-> Nothing in the Mojo package ecosystem gives this repo a TLS capable HTTP
-> client: `floki`, `flare`, `lightbug-http` and `fire-http` all fail to resolve
-> from conda ("No candidates were found").
-
-flare already ships a perfectly good `recipe.yaml`. It has simply never been
-built and published anywhere. This repository does that, and nothing more
-interesting than that.
+When this repository started, nothing published flare to a conda channel, so
+`pixi` could not resolve it. Since v0.14.0 upstream publishes `flare` to
+[mojo-forge](https://prefix.dev/channels/mojo-forge) for linux-64 and
+osx-arm64. Two things still keep magmalake on this build: there is no
+linux-aarch64 package there, which the arm64 servers need, and the source
+deltas below, without which flare does not link beside threads.mojo and dista.
 
 ## What differs from upstream
 
 As little as possible. The intent is that this stays a thin layer that could be
 deleted at any time.
 
-**Six source deltas**, each small and each worth sending upstream:
+**Five source deltas**, each small and each worth sending upstream:
 
-- **`flare/runtime/_thread.mojo` starts and joins OS threads through
-  threads.mojo.** Mojo declares an extern per signature, and flare's
-  `pthread_create`/`pthread_join` are spelled differently from threads.mojo's,
-  so a program that uses both (Arrow Flight from flare over an Iceberg scan
-  threaded by threads.mojo) would not link. Everything else in that file is
-  upstream's.
+- **C functions are declared as threads.mojo, dista and morca declare them**:
+  `pthread_create`/`pthread_join` in `flare/runtime/_thread.mojo`, the socket
+  calls and `fcntl` in `flare/net/_libc.mojo` and `_libc_cloexec.mojo`,
+  `waitpid` and `_exit` in `flare/utils/posix_proc.mojo`. Mojo allows one
+  signature per C symbol in a program, so a binary that uses flare beside
+  those libraries would not link otherwise.
 - **macOS defaults to one shared listener** in `flare/runtime/scheduler.mojo`.
   BSD's `SO_REUSEPORT` does not spread connections across listeners, so the
   per-worker shape runs a multi-worker server on one core.
   `FLARE_REUSEPORT_WORKERS=1` restores it.
-- **`eventfd_write` is Linux-only** in `flare/runtime/_balance.mojo`. Upstream
-  calls it unguarded, so on macOS anything that reaches the unified reactor
-  fails to link, even though the balancer is never enabled there.
-- **`libflare_tls` pins itself in memory** (`RTLD_NODELETE` at load, in
-  `flare/tls/ffi/openssl_wrapper.cpp`). Upstream relies on `-z nodelete`,
-  which macOS's linker does not have, so on macOS the last `dlclose` unmaps
-  the shim while OpenSSL and a pthread key still hold pointers into it.
 - **The FFI shims are also found next to the executable**
   (`flare/utils/_dlopen.mojo`, called from `find_flare_lib` in
   `flare/utils/dylib.mojo`): after `$CONDA_PREFIX/lib`, the executable's
@@ -64,26 +52,14 @@ deleted at any time.
 - **`tests/tools/proto_gen.py` decodes `repeated string`/`bytes` one element
   per field.** They are never packed; decoding them as a packed block fails on
   any real message.
+- **Tests for the above** (`tests/test_dylib.mojo`, `tests/net/test_libc_abi.mojo`,
+  `tests/net/test_fcntl_decl.mojo`), and `tests/runtime/test_scheduler.mojo`
+  asks for per-worker listeners where it checks them.
 
-**Built for the Mojo 1.3 nightly, `1.3.0.dev2026120205`**, the one toolchain
-every magmalake tin uses, not upstream's `mojo >=1.2.0`: the workspace pins
-`mojo` exactly on the `max-nightly` channel, the recipe pins `mojo-compiler`
-exactly (a `.mojoc` loads only in the compiler that built it), and json_mlake,
-threads.mojo and mozz_mlake are at their ports to the same nightly. The source
-changes the nightly needs, all mechanical and worth sending upstream when it
-moves to 1.3: `String.find()` returns an `Optional`, so index uses take
-`.or_else(-1)` and substring checks use `in` (a comparison with `-1` still
-compiles but is constant: the `HttpStatusError` parser in `flare/errors.mojo`
-and `RequestBuilder`'s query join had one); `Response.iter_bytes()`
-raises `StopIteration` at the end, since a `for` loop no longer asks
-`__has_next__`; `ord()` raises, so the template `extends` scan reads the byte;
-`print()` takes `stderr` rather than a `RawFileDescriptor`; hpack's Huffman
-path spans the string with `as_bytes()`; `FileHandle.close()` consumes the
-handle; the deprecated `Ordering.ACQUIRE`/`RELEASE`/`RELAXED`, `Layout(count=)`,
-`OptionalPointer` and `StringSlice` spellings become `Ordering.acquire`/...,
-`Layout(length=)`, `Optional[Pointer]` and `StringSpan`; a `@__parameter` on a
-top-level test function goes; and unused assignments and two lower-case
-doc-string summaries in the tests are fixed.
+**Built for Mojo `1.3.0`**, the one toolchain every magmalake tin uses: the
+workspace pins `mojo` exactly on the `max` channel, where upstream takes any
+`>=1.3.0`, and the recipe pins `mojo-compiler` exactly (a `.mojoc` loads only in
+the compiler that built it).
 
 The four upstream pull requests this distribution used to carry (#11, #14,
 #15, #16) have all merged upstream.
@@ -107,16 +83,15 @@ change to a dependency.
 
 ## This repository should not outlive its usefulness
 
-The moment flare is published to a channel `pixi` can resolve — by its author, by
-conda-forge, or by anyone else — magmalake should depend on that and this
-repository should be archived. It exists to fill a packaging gap, and it stops
-being justified the day that gap closes.
-
-Upstream's own README is preserved verbatim as
-[README.upstream.md](README.upstream.md).
+Once upstream's package covers linux-aarch64 and the deltas above are merged
+there, magmalake should depend on it and this repository should be archived. It
+exists to fill a packaging gap, and it stops being useful when the gap closes.
 
 ## License
 
 MIT, © 2025 Ehsan M. Kermani. See [LICENSE](LICENSE), which is unchanged from
 upstream. The redistribution and the packaging deltas are offered under the same
 terms.
+
+Upstream's own README is preserved verbatim as
+[README.upstream.md](README.upstream.md).

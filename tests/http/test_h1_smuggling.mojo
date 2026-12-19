@@ -627,6 +627,22 @@ def test_target_must_be_visible_ascii() raises:
     )
 
 
+def test_malformed_version_error_holds_no_raw_bytes() raises:
+    """A version token with a high byte is quoted as ``?`` in the error,
+    like the other request-line previews, so the message stays printable
+    ASCII for loggers and ``expose_error_messages`` bodies."""
+    var raw = _b("GET / HTTP/1.\r\n\r\n")
+    raw.insert(13, 0xFE)
+    var msg = String("")
+    try:
+        _ = _parse_http_request_bytes(Span[UInt8, _](raw))
+    except e:
+        msg = String(e)
+    assert_true("malformed HTTP version" in msg)
+    for ch in msg.as_bytes():
+        assert_true(ch >= 32 and ch <= 126)
+
+
 # ── ServerConfig.h1_leniency reaches the parser ────────────────────────────
 
 
@@ -821,6 +837,47 @@ def test_obs_fold_continuation_that_is_not_utf8_is_rejected() raises:
     assert_equal(
         _obs_text_parse(_with_value(head, good, "\r\n\r\n"), True), "a \u00e9"
     )
+
+
+def test_every_stored_field_is_free_of_cr_lf_nul() raises:
+    """The parser stores fields without ``HeaderMap.append``'s CR/LF
+    scan, so its own checks must keep CR, LF and NUL out of every stored
+    name and value. Each byte at each offset of a request with a fold
+    and OWS before a colon is, strict or lenient, refused or stored
+    clean."""
+    var base = _b("GET / HTTP/1.1\r\nHost: a\r\nX: a\r\n\tb c\r\nY : d\r\n\r\n")
+    var lenient = H1LeniencyConfig(
+        allow_lf_only_line_endings=True,
+        allow_ows_around_colon=True,
+        allow_obs_fold=True,
+        accept_obs_text_in_field_value=True,
+        allow_leading_whitespace_before_request_line=True,
+    )
+    var accepted = 0
+    for at in range(len(base)):
+        for byte in range(256):
+            var raw = base.copy()
+            raw.insert(at, UInt8(byte))
+            for c in range(2):
+                var stored = List[UInt8]()
+                try:
+                    var req = _parse_http_request_bytes(
+                        Span[UInt8, _](raw),
+                        leniency=lenient.copy() if c
+                        == 1 else H1LeniencyConfig(),
+                    )
+                    accepted += 1
+                    for i in range(req.headers.len()):
+                        stored.extend(req.headers.name_at(i).as_bytes())
+                        stored.extend(req.headers.value_at(i).as_bytes())
+                except:
+                    pass
+                for ch in stored:
+                    assert_true(
+                        ch != 0 and ch != 10 and ch != 13,
+                        "byte " + String(byte) + " at " + String(at),
+                    )
+    assert_true(accepted > 0)
 
 
 def _fold_parse(raw: List[UInt8], obs_text: Bool) -> String:
