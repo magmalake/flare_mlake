@@ -3,12 +3,12 @@ authors = ["ehsanmok <ehsanmok@users.noreply.github.com>"]
 channels = ["https://conda.modular.com/max", "conda-forge"]
 name = "flare"
 platforms = ["osx-arm64", "linux-aarch64", "linux-64"]
-version = "0.15.3"
+version = "0.16.0"
 preview = ["pixi-build"]
 
 [package]
 name = "flare_mlake"
-version = "0.15.3"
+version = "0.16.0"
 
 [package.build]
 # Lower bound only, deliberately.
@@ -59,11 +59,11 @@ libdeflate       = ">=1.22,<2"     # HTTP: gzip encoder for Content-Encoding res
 # fixed upstream now; the org-consistency one is what remains.) Pinned at
 # json_mlake's port to the same Mojo release; recipe.yaml builds flare.mojoc
 # against the same commit.
-json_mlake       = { git = "https://github.com/magmalake/json_mlake.git", rev = "fe0bb72bbb6337df6ec0eb54ec0b37eaa55d9ca2" }
+json_mlake       = { git = "https://github.com/magmalake/json_mlake.git", rev = "6a0bba6536d60c41fdb281f4606637fe0143888c" }
 # flare's threading is an adapter over threads.mojo (flare/runtime/_thread.mojo)
 # rather than its own pthread binding, so `threads` has to be importable to
 # compile flare at all. Pinned at threads' port to the same Mojo release.
-threads-mojo     = { git = "https://github.com/magmalake/threads.mojo.git", rev = "2cffce1c2410d50abcb7aa251555fe4a47bfd3b0" }
+threads-mojo     = { git = "https://github.com/magmalake/threads.mojo.git", rev = "2a243ca26617f414be86ce725c24f1f5d316ffe9" }
 
 # g++ is a BUILD-time dep on Linux: the activation scripts
 # (flare/tls/ffi/build.sh, flare/http/ffi/build.sh) invoke g++ to compile
@@ -116,7 +116,7 @@ heaptrack  = ">=1.5"
 # magmalake/mozz_mlake rather than ehsanmok/mozz, same org-consistency reason
 # as json above. Keyed by the package name (mozz_mlake); the Mojo module it
 # installs is still imported as `mozz`.
-mozz_mlake = { git = "https://github.com/magmalake/mozz_mlake.git", rev = "7cf82616d28fd9e60bc5ca95b93355cbd270fbaf" }
+mozz_mlake = { git = "https://github.com/magmalake/mozz_mlake.git", rev = "cf1b6831a2b128fed798215ce691ef8cb63d59e0" }
 
 # ── Code-metrics tooling (complexity + coverage proxy) ───────────────────────
 # Opt in with: pixi run -e metrics metrics
