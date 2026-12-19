@@ -37,12 +37,12 @@ flare_mlake = "*"
 # threads.mojo, and the recipe takes threads-mojo as a run requirement. It is
 # a pixi source tin rather than a package on any channel, so a consumer
 # declares it as a git dependency — which is also what 'pixi shelf add' writes.
-threads-mojo = { git = "https://github.com/magmalake/threads.mojo.git", rev = "2cffce1c2410d50abcb7aa251555fe4a47bfd3b0" }
+threads-mojo = { git = "https://github.com/magmalake/threads.mojo.git", rev = "2a243ca26617f414be86ce725c24f1f5d316ffe9" }
 # flare_mlake depends on json_mlake rather than vendoring json's source, so a
 # consumer needs it too. Declared here as a git source dependency, which is
 # exactly how mojoshelf tins are consumed ('pixi shelf add' writes the same
 # shape, pinned at the published revision).
-json_mlake = { git = "https://github.com/magmalake/json_mlake.git", rev = "fe0bb72bbb6337df6ec0eb54ec0b37eaa55d9ca2" }
+json_mlake = { git = "https://github.com/magmalake/json_mlake.git", rev = "f9414da0aaa3bc060e1c951779b84d63150058c9" }
 TOML
 
 cat > smoke.mojo <<'MOJO'
