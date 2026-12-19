@@ -79,7 +79,7 @@ struct _NopFrontend(Copyable, Frontend):
 
 def _fd_open(fd: Int) -> Bool:
     # F_GETFD is 1 on Linux and macOS; it fails with EBADF on a closed fd.
-    return external_call["fcntl", c_int](
+    return external_call["fcntl", c_int, num_fixed_args=2](
         c_int(fd), c_int(1), c_int(0)
     ) >= c_int(0)
 

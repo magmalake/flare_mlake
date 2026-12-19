@@ -76,7 +76,8 @@ def _pre_expand_fdtable(seed_fd: Int):
         if target > 65535:
             target = 65535
         # F_DUPFD_CLOEXEC = 1030 on Linux.
-        var dup_fd = external_call["fcntl", c_int](
+        # fcntl is variadic after two arguments: declared as everywhere else.
+        var dup_fd = external_call["fcntl", c_int, num_fixed_args=2](
             c_int(seed_fd), c_int(1030), c_int(target)
         )
         if dup_fd >= 0:
