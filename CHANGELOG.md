@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-21
+
 ### Changed
 
 - Pins threads-mojo 0.7.5, which builds with pixi-build-mojo 0.3. Its 0.7.4
