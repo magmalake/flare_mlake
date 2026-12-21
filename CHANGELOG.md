@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Pins threads-mojo 0.7.5, which builds with pixi-build-mojo 0.3. Its 0.7.4
+  manifest took the newest `0.*` backend, and 0.3.0 rejects its `pkg.extra-args`,
+  so consumers resolving flare could not build threads-mojo.
+
 ## [0.16.0] - 2026-12-19
 
 ### Changed
