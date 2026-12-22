@@ -145,7 +145,7 @@ struct Cache[
         self.inner = inner^
         self.store_addr = _alloc_store_or_zero_move[Self.S](store^)
 
-    def _store_ptr(self) -> Pointer[Self.S, MutUntrackedOrigin]:
+    def _store_ptr(self) -> Pointer[Self.S, MutUnsafeUntrackedOrigin]:
         return Pool[Self.S].get_ptr(self.store_addr)
 
     def _build_key(self, req: Request) raises -> CacheKey:

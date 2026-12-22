@@ -150,13 +150,13 @@ struct _Hs(Movable):
         self.tls = Optional[TlsStream]()
 
 
-def _null() -> Pointer[UInt8, MutUntrackedOrigin]:
-    return Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=1)
+def _null() -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=1)
 
 
 def _hs_thread(
-    arg: Pointer[UInt8, MutUntrackedOrigin]
-) -> Pointer[UInt8, MutUntrackedOrigin]:
+    arg: Pointer[UInt8, MutUnsafeUntrackedOrigin]
+) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     var hs = arg.unsafe_bitcast[_Hs]()
     try:
         var cfg = TlsConfig(ca_bundle="tests/certs/ca.crt")
@@ -178,7 +178,7 @@ def test_tls_pending_interim_is_retried_before_the_response() raises:
     var hs = _Hs(client^)
     var hs_addr = Int(Pointer[_Hs, _](to=hs))
     var th = ThreadHandle.spawn_os[_hs_thread](
-        Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=hs_addr)
+        Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=hs_addr)
     )
     var done = False
     for _ in range(50000):

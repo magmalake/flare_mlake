@@ -152,7 +152,7 @@ def _check_opcode(op: Int) -> None:
 
 @always_inline
 def _store_u8(
-    buf: Pointer[UInt8, MutUntrackedOrigin], offset: Int, value: UInt8
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin], offset: Int, value: UInt8
 ) -> None:
     debug_assert[assert_mode="safe"](
         Int(buf) != 0, "io_uring SQE/CQE buffer must be non-NULL"
@@ -167,7 +167,7 @@ def _store_u8(
 
 @always_inline
 def _store_u16_le(
-    buf: Pointer[UInt8, MutUntrackedOrigin], offset: Int, value: UInt16
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin], offset: Int, value: UInt16
 ) -> None:
     debug_assert[assert_mode="safe"](
         Int(buf) != 0, "io_uring SQE/CQE buffer must be non-NULL"
@@ -184,7 +184,7 @@ def _store_u16_le(
 
 @always_inline
 def _store_u32_le(
-    buf: Pointer[UInt8, MutUntrackedOrigin], offset: Int, value: UInt32
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin], offset: Int, value: UInt32
 ) -> None:
     debug_assert[assert_mode="safe"](
         Int(buf) != 0, "io_uring SQE/CQE buffer must be non-NULL"
@@ -203,7 +203,7 @@ def _store_u32_le(
 
 @always_inline
 def _store_u64_le(
-    buf: Pointer[UInt8, MutUntrackedOrigin], offset: Int, value: UInt64
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin], offset: Int, value: UInt64
 ) -> None:
     debug_assert[assert_mode="safe"](
         Int(buf) != 0, "io_uring SQE/CQE buffer must be non-NULL"

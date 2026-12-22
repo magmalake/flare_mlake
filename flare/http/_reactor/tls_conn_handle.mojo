@@ -145,7 +145,7 @@ def _tls_conn_free_addr(addr: Int):
 
 def _tls_conn_ptr_from_int(
     addr: Int,
-) -> Pointer[TlsConnHandle, MutUntrackedOrigin]:
-    return Pointer[UInt8, MutUntrackedOrigin](
+) -> Pointer[TlsConnHandle, MutUnsafeUntrackedOrigin]:
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=addr
     ).unsafe_bitcast[TlsConnHandle]()

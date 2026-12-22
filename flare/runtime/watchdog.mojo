@@ -50,7 +50,7 @@ def _slot_addr_idx(slot: Int) -> Int:
 
 @always_inline
 def _atomic_load(block: Int, idx: Int) -> Int64:
-    var p = Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=block)
+    var p = Pointer[Int64, MutUnsafeUntrackedOrigin](unsafe_from_address=block)
     return Atomic[Int64].load[ordering=Ordering.acquire](
         (p.unsafe_offset(idx)).unsafe_bitcast[Scalar[DType.int64]]()
     )
@@ -58,7 +58,7 @@ def _atomic_load(block: Int, idx: Int) -> Int64:
 
 @always_inline
 def _atomic_cas(block: Int, idx: Int, expected: Int64, desired: Int64) -> Bool:
-    var p = Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=block)
+    var p = Pointer[Int64, MutUnsafeUntrackedOrigin](unsafe_from_address=block)
     var e = expected
     return Atomic[Int64].compare_exchange(
         (p.unsafe_offset(idx)).unsafe_bitcast[Scalar[DType.int64]](),
@@ -77,7 +77,7 @@ def _settle(block: Int, slot: Int) -> Int64:
 
 @always_inline
 def _atomic_store(block: Int, idx: Int, v: Int64):
-    var p = Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=block)
+    var p = Pointer[Int64, MutUnsafeUntrackedOrigin](unsafe_from_address=block)
     Atomic[Int64].store[ordering=Ordering.release](
         (p.unsafe_offset(idx)).unsafe_bitcast[Scalar[DType.int64]](), v
     )
@@ -136,7 +136,7 @@ def _watchdog_main(arg: _OpaquePtr) -> _OpaquePtr:
                 var addr = _atomic_load(block, _slot_addr_idx(slot))
                 if addr != 0:
                     # Flip the Cancel cell (release store of TIMEOUT).
-                    var cp = Pointer[Int64, MutUntrackedOrigin](
+                    var cp = Pointer[Int64, MutUnsafeUntrackedOrigin](
                         unsafe_from_address=Int(addr)
                     )
                     Atomic[Int64].store[ordering=Ordering.release](
@@ -187,7 +187,7 @@ struct DeadlineWatchdog(Movable):
             return
         _atomic_store(self._block, _IDX_RUNNING, 0)
         self._thread.join()
-        var p = Pointer[Int64, MutUntrackedOrigin](
+        var p = Pointer[Int64, MutUnsafeUntrackedOrigin](
             unsafe_from_address=self._block
         )
         p.unsafe_free()

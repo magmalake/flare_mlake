@@ -204,7 +204,7 @@ struct IoUringRing(Movable):
     """Owning wrapper over an io_uring kernel ring."""
 
     var _fd: Int
-    var _params_buf: Pointer[UInt8, MutUntrackedOrigin]
+    var _params_buf: Pointer[UInt8, MutUnsafeUntrackedOrigin]
 
     def __init__(
         out self,
@@ -243,7 +243,7 @@ struct IoUringRing(Movable):
             raw.unsafe_free()
             raise Error("io_uring_setup failed: errno=" + String(-rc))
         self._fd = rc
-        self._params_buf = Pointer[UInt8, MutUntrackedOrigin](
+        self._params_buf = Pointer[UInt8, MutUnsafeUntrackedOrigin](
             unsafe_from_address=Int(raw)
         )
 

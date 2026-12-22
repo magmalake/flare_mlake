@@ -70,8 +70,8 @@ struct ClientPool(Copyable):
 
     def _state(
         imm self,
-    ) -> Pointer[_ClientPoolState, MutUntrackedOrigin]:
-        return Pointer[UInt8, MutUntrackedOrigin](
+    ) -> Pointer[_ClientPoolState, MutUnsafeUntrackedOrigin]:
+        return Pointer[UInt8, MutUnsafeUntrackedOrigin](
             unsafe_from_address=self._addr
         ).unsafe_bitcast[_ClientPoolState]()
 

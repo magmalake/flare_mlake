@@ -191,7 +191,7 @@ struct Park:
         batch; returns ``False`` when the caller must flush immediately."""
         if self._flusher == 0:
             return False
-        var fl = Pointer[BatchFlusher, MutUntrackedOrigin](
+        var fl = Pointer[BatchFlusher, MutUnsafeUntrackedOrigin](
             unsafe_from_address=self._flusher
         )
         return fl[].register(flush_fn, ctx)
@@ -237,14 +237,14 @@ def _release_thunk[P: Pending](box: Int, reason: Int):
 
 def pending_poll(box: Int, mut park: Park) raises -> Poll:
     """Poll the ``Pending`` behind a box address."""
-    return Pointer[_BoxHead, MutUntrackedOrigin](
+    return Pointer[_BoxHead, MutUnsafeUntrackedOrigin](
         unsafe_from_address=box
     )[].poll_fn(box, park)
 
 
 def pending_deadline_ms(box: Int) -> Int:
     """The ``deadline_ms`` given to ``defer`` for the box at ``box``."""
-    return Pointer[_BoxHead, MutUntrackedOrigin](
+    return Pointer[_BoxHead, MutUnsafeUntrackedOrigin](
         unsafe_from_address=box
     )[].deadline_ms
 
@@ -293,8 +293,10 @@ comptime PARK_CTL_DRAIN: Int = 9
 comptime _PARK_CTL_CELLS: Int = 10
 
 
-def _ctl_cell(addr: Int, i: Int) -> Pointer[Int64, MutUntrackedOrigin]:
-    return Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr + 8 * i)
+def _ctl_cell(addr: Int, i: Int) -> Pointer[Int64, MutUnsafeUntrackedOrigin]:
+    return Pointer[Int64, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=addr + 8 * i
+    )
 
 
 def park_ctl_new() -> Int:
@@ -308,7 +310,7 @@ def park_ctl_new() -> Int:
 
 def park_ctl_free(addr: Int):
     if addr != 0:
-        Pointer[UInt8, MutUntrackedOrigin](
+        Pointer[UInt8, MutUnsafeUntrackedOrigin](
             unsafe_from_address=addr
         ).unsafe_free()
 

@@ -39,7 +39,7 @@ from flare.http.structured_logger import StructuredLogger
 from flare.runtime._libc_time import libc_nanosleep_ms
 from flare.testing import TestClient
 
-comptime _I64P = Pointer[Scalar[DType.int64], MutUntrackedOrigin]
+comptime _I64P = Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin]
 
 comptime C_POLLS = 0
 comptime C_REL = 1

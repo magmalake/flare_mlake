@@ -46,7 +46,9 @@ def _take_inflated(n: Int64, addr: Int, max_out: Int) raises -> List[UInt8]:
         out.resize(unsafe_uninit_length=count)
         unsafe_memcpy(
             dest=out.unsafe_ptr(),
-            src=Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr),
+            src=Pointer[UInt8, MutUnsafeUntrackedOrigin](
+                unsafe_from_address=addr
+            ),
             count=count,
         )
     var fn_free = pinned_dl_sym[

@@ -553,9 +553,9 @@ def _do_header_decrypt(
 
 
 def _do_last_error(imm lib: OwnedDLHandle) raises -> String:
-    var f = dl_sym[def() thin abi("C") -> Pointer[UInt8, MutUntrackedOrigin]](
-        lib, "flare_rustls_quic_last_error"
-    )
+    var f = dl_sym[
+        def() thin abi("C") -> Pointer[UInt8, MutUnsafeUntrackedOrigin]
+    ](lib, "flare_rustls_quic_last_error")
     var p = f()
     return String(
         StringSpan(

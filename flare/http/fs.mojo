@@ -68,27 +68,31 @@ struct _FsFns(Movable):
         self.blob_release = dl_sym[_BlobReleaseFn](lib, "flare_fs_blob_release")
 
 
-def _fs_fns_init() -> Optional[Pointer[NoneType, UntrackedOrigin[mut=True]]]:
+def _fs_fns_init() -> (
+    Optional[Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]]]
+):
     try:
         var fns = _FsFns(pinned_flare_lib["fs"]()[])
         var cell = alloc(Layout[_FsFns](length=1)).unsafe_leak()
         cell.unsafe_write(fns^)
-        return Pointer[NoneType, UntrackedOrigin[mut=True]](
+        return Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]](
             unsafe_from_address=Int(cell)
         )
     except:
         return None
 
 
-def _fs_fns_keep(p: Optional[Pointer[NoneType, UntrackedOrigin[mut=True]]]):
+def _fs_fns_keep(
+    p: Optional[Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]]]
+):
     pass
 
 
-def _fs_fns() raises -> Pointer[_FsFns, MutUntrackedOrigin]:
+def _fs_fns() raises -> Pointer[_FsFns, MutUnsafeUntrackedOrigin]:
     var p = _get_global["flare_fs_fns", _fs_fns_init, _fs_fns_keep]()
     if not p:
         raise Error("flare: cannot load libflare_fs.so")
-    return Pointer[_FsFns, MutUntrackedOrigin](
+    return Pointer[_FsFns, MutUnsafeUntrackedOrigin](
         unsafe_from_address=Int(p.value())
     )
 
@@ -589,7 +593,7 @@ struct FileServer(Copyable, Defaultable, Handler):
             return Response(status=404)
 
         var fns_ptr = (
-            Pointer[_FsFns, MutUntrackedOrigin](
+            Pointer[_FsFns, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=self._fns_addr
             ) if self._fns_addr
             != 0 else _fs_fns()

@@ -47,7 +47,9 @@ def balance_group_free(addr: Int):
     """Release a block from ``balance_group_alloc``."""
     if addr == 0:
         return
-    Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_free()
+    Pointer[UInt8, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=addr
+    ).unsafe_free()
 
 
 @always_inline
@@ -57,7 +59,7 @@ def _cell(group: Int, idx: Int) -> Int:
 
 @always_inline
 def _lock(cell: Int):
-    var p = Pointer[Int64, MutUntrackedOrigin](
+    var p = Pointer[Int64, MutUnsafeUntrackedOrigin](
         unsafe_from_address=cell + _W_LOCK * 8
     ).unsafe_bitcast[Scalar[DType.int64]]()
     while True:

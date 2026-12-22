@@ -113,19 +113,25 @@ def _new_counters(n: Int) -> Int:
 def _bump(counters: Int, idx: Int, n: Int = 1):
     if n == 0:
         return
-    var cells = Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=counters)
+    var cells = Pointer[Int64, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=counters
+    )
     var slot = cells.unsafe_offset(idx).unsafe_bitcast[Scalar[DType.int64]]()
     _ = Atomic[Int64].fetch_add(slot, Int64(n))
 
 
 def _read(counters: Int, idx: Int) -> Int:
-    var cells = Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=counters)
+    var cells = Pointer[Int64, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=counters
+    )
     var slot = cells.unsafe_offset(idx).unsafe_bitcast[Scalar[DType.int64]]()
     return Int(Atomic[Int64].load(slot))
 
 
 def _max_into(counters: Int, idx: Int, v: Int):
-    var cells = Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=counters)
+    var cells = Pointer[Int64, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=counters
+    )
     var slot = cells.unsafe_offset(idx).unsafe_bitcast[Scalar[DType.int64]]()
     while True:
         var cur = Atomic[Int64].load(slot)
@@ -491,7 +497,7 @@ def _stress_worker(arg: _OpaquePtr) -> _OpaquePtr:
     """Random keys on a shared limiter until ``ops`` requests are done or
     ``deadline_ns`` passes (whichever is first; 0 = no deadline). Takes
     ownership of its copy, so the copy is dropped on this thread."""
-    var p = Pointer[UInt8, MutUntrackedOrigin](
+    var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=Int(arg)
     ).unsafe_bitcast[_StressArg]()
     var a = p.unsafe_take_pointee()

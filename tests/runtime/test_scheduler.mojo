@@ -175,7 +175,7 @@ def _rendezvous(arg: _OpaquePtr) -> _OpaquePtr:
     """cells[0] arrivals, cells[1] tasks expected, cells[2] tasks that saw
     them all. Gives up after 3 s so a starved pool fails instead of hanging."""
     var a = Int(arg)
-    var cells = Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=a)
+    var cells = Pointer[Int64, MutUnsafeUntrackedOrigin](unsafe_from_address=a)
     var arrived = cells.unsafe_offset(0).unsafe_bitcast[Scalar[DType.int64]]()
     var seen = cells.unsafe_offset(2).unsafe_bitcast[Scalar[DType.int64]]()
     _ = Atomic[Int64].fetch_add(arrived, 1)
@@ -340,14 +340,14 @@ def test_start_raises_when_a_worker_listener_cannot_bind() raises:
 
 
 def _ld(addr: Int) -> Int64:
-    var p = Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr)
+    var p = Pointer[Int64, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
     return Atomic[Int64].load[ordering=Ordering.acquire](
         p.unsafe_bitcast[Scalar[DType.int64]]()
     )
 
 
 def _st(addr: Int, v: Int64):
-    var p = Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr)
+    var p = Pointer[Int64, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
     Atomic[Int64].store[ordering=Ordering.release](
         p.unsafe_bitcast[Scalar[DType.int64]](), v
     )
@@ -470,7 +470,7 @@ struct _OneStuckFrontend(Copyable, Frontend):
         extra_fds: List[Int] = List[Int](),
     ):
         var ticket = Atomic[Int64].fetch_add(
-            Pointer[Int64, MutUntrackedOrigin](
+            Pointer[Int64, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=self.cells
             ).unsafe_bitcast[Scalar[DType.int64]](),
             1,
@@ -511,7 +511,7 @@ def _drain_with_one_stuck(extras: List[SocketAddr]) raises:
     assert_equal(len(s._per_worker_listener_addrs), n_lis)
     var fds = List[Int]()
     for i in range(n_lis):
-        var lp = Pointer[TcpListener, MutUntrackedOrigin](
+        var lp = Pointer[TcpListener, MutUnsafeUntrackedOrigin](
             unsafe_from_address=s._per_worker_listener_addrs[i]
         )
         fds.append(Int(lp[].as_raw_fd()))

@@ -47,13 +47,13 @@ comptime _E_DATA: Int = 7
 
 
 @always_inline
-def _cells(addr: Int) -> Pointer[Int, MutUntrackedOrigin]:
-    return Pointer[Int, MutUntrackedOrigin](unsafe_from_address=addr)
+def _cells(addr: Int) -> Pointer[Int, MutUnsafeUntrackedOrigin]:
+    return Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
 
 
 @always_inline
-def _bytes_at(addr: Int) -> Pointer[UInt8, MutUntrackedOrigin]:
-    return Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr)
+def _bytes_at(addr: Int) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
 
 
 def _alloc_cells(n: Int) -> Int:
@@ -69,12 +69,12 @@ def _free_cells(addr: Int):
 
 
 @always_inline
-def _entry_key(e: Int) -> Pointer[UInt8, MutUntrackedOrigin]:
+def _entry_key(e: Int) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     return _bytes_at(e + _E_DATA * 8)
 
 
 @always_inline
-def _entry_value(e: Int) -> Pointer[UInt8, MutUntrackedOrigin]:
+def _entry_value(e: Int) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     return _bytes_at(e + _E_DATA * 8 + _cells(e)[unsafe_offset=_E_KLEN])
 
 
@@ -205,7 +205,7 @@ struct SharedCache(Copyable):
             _free_store(self._store)
 
     @always_inline
-    def _refs(self) -> Pointer[Scalar[DType.int64], MutUntrackedOrigin]:
+    def _refs(self) -> Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin]:
         return _cells(self._store).unsafe_bitcast[Scalar[DType.int64]]()
 
     @always_inline

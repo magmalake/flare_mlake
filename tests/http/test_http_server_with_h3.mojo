@@ -42,7 +42,7 @@ from flare.quic.server import QuicServerConfig
 from flare.runtime._libc_time import libc_nanosleep_ms
 from flare.runtime._thread import ThreadHandle
 
-comptime _Opaque = Pointer[UInt8, MutUntrackedOrigin]
+comptime _Opaque = Pointer[UInt8, MutUnsafeUntrackedOrigin]
 
 
 def _local_tcp(port: UInt16 = 0) -> SocketAddr:

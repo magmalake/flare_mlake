@@ -90,7 +90,7 @@ def _uring_tls_flush_wbio(
 @always_inline
 def _uring_tls_encrypt_h1_pending(
     fd: Int,
-    ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+    ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
 ) raises -> Int:
     """Encrypt ``ch_ptr[].write_buf`` (+ optional zero-copy shared body) and pump
     streaming ``body_src`` up to cap.
@@ -173,7 +173,7 @@ def _uring_tls_encrypt_h1_pending(
 @always_inline
 def _uring_tls_encrypt_h2_pending(
     fd: Int,
-    h2_ptr: Pointer[Http2ConnHandle, MutUntrackedOrigin],
+    h2_ptr: Pointer[Http2ConnHandle, MutUnsafeUntrackedOrigin],
 ) raises -> Int:
     """Encrypt ``h2_ptr[].write_buf`` and pump streaming ``_stream_out`` up to cap.
 
@@ -231,7 +231,7 @@ def _uring_tls_h1_drain_and_encrypt[
     H: Handler
 ](
     fd: Int,
-    ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+    ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
     ref handler: H,
     config: ServerConfig,
     empty_span: Span[UInt8, _],
@@ -272,7 +272,7 @@ def _uring_tls_drive_h1_post_rbio[
 ](
     fd: Int,
     conn_id: UInt64,
-    ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+    ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
     config: ServerConfig,
     ref handler: H,
     mut ureactor: UringReactor,
@@ -395,7 +395,7 @@ def _uring_tls_drive_h1[
     fd: Int,
     conn_id: UInt64,
     bytes: Span[UInt8, _],
-    ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+    ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
     config: ServerConfig,
     ref handler: H,
     mut ureactor: UringReactor,
@@ -539,7 +539,7 @@ def _uring_tls_drive_h2[
     fd: Int,
     conn_id: UInt64,
     bytes: Span[UInt8, _],
-    h2_ptr: Pointer[Http2ConnHandle, MutUntrackedOrigin],
+    h2_ptr: Pointer[Http2ConnHandle, MutUnsafeUntrackedOrigin],
     config: ServerConfig,
     ref handler: H,
     mut ureactor: UringReactor,
@@ -918,7 +918,7 @@ def _uring_tls_on_send_complete[
 def _uring_tls_flush_parked_h1(
     fd: Int,
     conn_id: UInt64,
-    ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+    ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
     mut ureactor: UringReactor,
 ) raises -> Bool:
     """Encrypt and flush a parked H1 response over memory-BIO TLS."""
@@ -950,7 +950,7 @@ def _uring_tls_flush_parked_h1(
 def _uring_tls_flush_parked_h2(
     fd: Int,
     conn_id: UInt64,
-    h2_ptr: Pointer[Http2ConnHandle, MutUntrackedOrigin],
+    h2_ptr: Pointer[Http2ConnHandle, MutUnsafeUntrackedOrigin],
     mut ureactor: UringReactor,
 ) raises -> Bool:
     """Encrypt and flush a parked H2 response over memory-BIO TLS."""

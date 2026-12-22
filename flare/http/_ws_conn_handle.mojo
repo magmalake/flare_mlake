@@ -314,7 +314,7 @@ def _ws_conn_alloc_addr(var h: WsConnHandle) raises -> Int:
 
 def _ws_conn_ptr_from_int(
     addr: Int,
-) -> Pointer[WsConnHandle, MutUntrackedOrigin]:
+) -> Pointer[WsConnHandle, MutUnsafeUntrackedOrigin]:
     return Pool[WsConnHandle].get_ptr(addr)
 
 
@@ -331,7 +331,7 @@ def _apply_step_ws(
     mut reactor: Reactor,
     mut wheel: TimerWheel,
     mut timers: FdMap[UInt64],
-    h: Pointer[WsConnHandle, MutUntrackedOrigin],
+    h: Pointer[WsConnHandle, MutUnsafeUntrackedOrigin],
 ) raises:
     var interest: Int = 0
     if step.want_read:

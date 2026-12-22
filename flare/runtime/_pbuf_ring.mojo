@@ -23,7 +23,7 @@ def _mmap_anon_rw(size: Int) -> Int:
 def _munmap(addr: Int, size: Int) -> None:
     if addr == 0:
         return
-    var p = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr)
+    var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
     _ = libc_munmap(p, size)
 
 
@@ -41,7 +41,7 @@ def _pbuf_ring_add(
     """
     var mask = ring_entries - 1
     var idx = (Int(cur_tail) + buf_offset) & mask
-    var entry = Pointer[UInt8, MutUntrackedOrigin](
+    var entry = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=ring_addr + idx * 16
     )
     # addr (offset 0, u64 LE)
@@ -63,7 +63,7 @@ def _pbuf_ring_add(
 def _pbuf_ring_get_tail(ring_addr: Int) -> UInt16:
     """Load the ring's tail field (kernel-shared u16 at offset 14 of slot[0]) with relaxed ordering.
     """
-    var tail_ptr = Pointer[UInt8, MutUntrackedOrigin](
+    var tail_ptr = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=ring_addr + 14
     )
     var lo = Int(tail_ptr.unsafe_load())
@@ -73,7 +73,7 @@ def _pbuf_ring_get_tail(ring_addr: Int) -> UInt16:
 
 @always_inline
 def _pbuf_ring_set_tail(ring_addr: Int, new_tail: UInt16) -> None:
-    var tail_ptr = Pointer[UInt8, MutUntrackedOrigin](
+    var tail_ptr = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=ring_addr + 14
     )
     # barrier; on ARM it emits the proper release-store instruction.

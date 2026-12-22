@@ -51,8 +51,8 @@ comptime _RECORDS: Int = 512
 comptime _BURST: Int = _RECORD * _RECORDS
 
 
-def _null() -> Pointer[UInt8, MutUntrackedOrigin]:
-    return Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=1)
+def _null() -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=1)
 
 
 struct _RecordPeer(Movable):
@@ -71,8 +71,8 @@ struct _RecordPeer(Movable):
 
 
 def _record_peer_thread(
-    arg: Pointer[UInt8, MutUntrackedOrigin]
-) -> Pointer[UInt8, MutUntrackedOrigin]:
+    arg: Pointer[UInt8, MutUnsafeUntrackedOrigin]
+) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     var peer = arg.unsafe_bitcast[_RecordPeer]()
     try:
         var cfg = TlsConfig(ca_bundle=_CA)
@@ -138,7 +138,7 @@ def test_tls_fill_stops_at_a_record_boundary() raises:
     # through it below.
     var peer_addr = Int(Pointer[_RecordPeer, _](to=peer))
     var th = ThreadHandle.spawn_os[_record_peer_thread](
-        Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=peer_addr)
+        Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=peer_addr)
     )
 
     var handshaken = False

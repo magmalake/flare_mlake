@@ -78,7 +78,7 @@ struct UringReactor(Movable):
 
     var _driver: IoUringDriver
     var _wake_fd: c_int
-    var _wake_buf: Optional[Pointer[UInt8, MutUntrackedOrigin]]
+    var _wake_buf: Optional[Pointer[UInt8, MutUnsafeUntrackedOrigin]]
     var _io: FlareRawIO
     var _wake_armed: Bool
     var _cross_thread_wakeup: Bool
@@ -115,7 +115,7 @@ struct UringReactor(Movable):
             var raw = alloc(Layout[UInt8](length=8)).unsafe_leak()
             for i in range(8):
                 raw.unsafe_offset(i).unsafe_write(UInt8(0))
-            self._wake_buf = Pointer[UInt8, MutUntrackedOrigin](
+            self._wake_buf = Pointer[UInt8, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=Int(raw)
             )
         else:
@@ -163,7 +163,7 @@ struct UringReactor(Movable):
     def arm_recv_multishot(
         mut self,
         fd: Int,
-        buf: Pointer[UInt8, MutUntrackedOrigin],
+        buf: Pointer[UInt8, MutUnsafeUntrackedOrigin],
         buf_len: Int,
         conn_id: UInt64,
     ) raises -> None:

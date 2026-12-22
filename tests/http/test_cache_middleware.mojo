@@ -75,7 +75,7 @@ struct _CountingHandler(Copyable, Defaultable, Handler):
         self.set_cookie = False
 
     def serve(self, req: Request) raises -> Response:
-        var p = Pointer[Int, MutUntrackedOrigin](
+        var p = Pointer[Int, MutUnsafeUntrackedOrigin](
             unsafe_from_address=self.counter_addr
         )
         p[unsafe_offset=0] = p[unsafe_offset=0] + 1
@@ -93,7 +93,7 @@ struct _CountingHandler(Copyable, Defaultable, Handler):
         return resp^
 
     def _count(self) -> Int:
-        var p = Pointer[Int, MutUntrackedOrigin](
+        var p = Pointer[Int, MutUnsafeUntrackedOrigin](
             unsafe_from_address=self.counter_addr
         )
         return p[unsafe_offset=0]

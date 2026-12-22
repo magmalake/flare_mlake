@@ -55,10 +55,12 @@ struct _WorkerCtx[F: Frontend](Movable):
 
 def _worker_entry[F: Frontend](arg: _OpaquePtr) -> _OpaquePtr:
     var ctx_addr = Int(arg)
-    var raw = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ctx_addr)
+    var raw = Pointer[UInt8, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=ctx_addr
+    )
     var ctx_ptr = raw.unsafe_bitcast[_WorkerCtx[F]]()
 
-    var stopping_ptr = Pointer[Bool, MutUntrackedOrigin](
+    var stopping_ptr = Pointer[Bool, MutUnsafeUntrackedOrigin](
         unsafe_from_address=ctx_ptr[].stopping_addr
     )
 

@@ -68,8 +68,8 @@ struct IdleConnPool[T: PoolableConn](Copyable):
 
     def _state(
         imm self,
-    ) -> Pointer[_PoolState, MutUntrackedOrigin]:
-        return Pointer[UInt8, MutUntrackedOrigin](
+    ) -> Pointer[_PoolState, MutUnsafeUntrackedOrigin]:
+        return Pointer[UInt8, MutUnsafeUntrackedOrigin](
             unsafe_from_address=self._addr
         ).unsafe_bitcast[_PoolState]()
 

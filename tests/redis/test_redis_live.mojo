@@ -94,8 +94,8 @@ from flare.tcp import TcpStream
 from flare.tls import RustlsQuicConnector, TlsConfig, TlsVerify
 
 
-comptime _I64P = Pointer[Scalar[DType.int64], MutUntrackedOrigin]
-comptime _Opaque = Pointer[UInt8, MutUntrackedOrigin]
+comptime _I64P = Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin]
+comptime _Opaque = Pointer[UInt8, MutUnsafeUntrackedOrigin]
 comptime _FIXDIR = "tests/tls/fixtures/rustls-quic-client/"
 
 comptime T_PLAIN = 0
@@ -385,7 +385,7 @@ struct _Run[H: Handler & Copyable](Movable):
 
 def _serve_entry[H: Handler & Copyable](arg: _Opaque) -> _Opaque:
     var run = arg.unsafe_bitcast[_Run[H]]()
-    var srv = Pointer[HttpServer, MutUntrackedOrigin](
+    var srv = Pointer[HttpServer, MutUnsafeUntrackedOrigin](
         unsafe_from_address=run[].srv
     )
     var handler = run[].handler.copy()

@@ -117,7 +117,7 @@ def attach_quic_reuseport_cbpf(
 struct DatagramInbox(Movable):
     """Datagrams forwarded to one worker by the others."""
 
-    var mu: Pointer[UInt8, MutUntrackedOrigin]
+    var mu: Pointer[UInt8, MutUnsafeUntrackedOrigin]
     var data: List[UInt8]
     var lens: List[Int]
     var peers: List[SocketAddr]
@@ -172,12 +172,12 @@ def new_inbox_table(workers: Int) -> Int:
 
 def inbox_at(
     table: Int, worker: Int
-) -> Pointer[DatagramInbox, MutUntrackedOrigin]:
+) -> Pointer[DatagramInbox, MutUnsafeUntrackedOrigin]:
     """The inbox of ``worker`` in a table from :func:`new_inbox_table`."""
-    var t = Pointer[UInt8, MutUntrackedOrigin](
+    var t = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=table
     ).unsafe_bitcast[Int]()
-    return Pointer[UInt8, MutUntrackedOrigin](
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=t[unsafe_offset=worker]
     ).unsafe_bitcast[DatagramInbox]()
 
@@ -190,4 +190,6 @@ def free_inbox_table(table: Int, workers: Int):
         var box = inbox_at(table, w)
         box.unsafe_deinit_pointee()
         box.unsafe_bitcast[UInt8]().unsafe_free()
-    Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=table).unsafe_free()
+    Pointer[UInt8, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=table
+    ).unsafe_free()

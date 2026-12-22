@@ -96,7 +96,7 @@ struct Scheduler[F: Frontend](Movable):
     """Owns ``num_workers`` workers, each running a frontend's serving loop sharing a single listener fd (or its own
     """
 
-    var _workers_ptr: Optional[Pointer[ThreadHandle, MutUntrackedOrigin]]
+    var _workers_ptr: Optional[Pointer[ThreadHandle, MutUnsafeUntrackedOrigin]]
     var _workers_len: Int
     var _shared_listener_addr: Int
     var _shared_listener_fd: Int
@@ -161,7 +161,7 @@ struct Scheduler[F: Frontend](Movable):
 
         var listener_fd: Int = -1
         var listener_ptr: Optional[
-            Pointer[TcpListener, MutUntrackedOrigin]
+            Pointer[TcpListener, MutUnsafeUntrackedOrigin]
         ] = None
         var prebind_per_worker = (
             frontend_demands_per_worker
@@ -255,7 +255,7 @@ struct Scheduler[F: Frontend](Movable):
         if num_workers >= 2:
             var seed_fd = listener_fd
             if prebind_per_worker and len(s._per_worker_listener_addrs) > 0:
-                var first_pwl = Pointer[TcpListener, MutUntrackedOrigin](
+                var first_pwl = Pointer[TcpListener, MutUnsafeUntrackedOrigin](
                     unsafe_from_address=s._per_worker_listener_addrs[0]
                 )
                 seed_fd = Int(first_pwl[].as_raw_fd())
@@ -265,7 +265,7 @@ struct Scheduler[F: Frontend](Movable):
             var frontend_copy = frontend.copy()
             var worker_listener_fd: Int = listener_fd
             if prebind_per_worker and i < len(s._per_worker_listener_addrs):
-                var pwl_ptr = Pointer[TcpListener, MutUntrackedOrigin](
+                var pwl_ptr = Pointer[TcpListener, MutUnsafeUntrackedOrigin](
                     unsafe_from_address=s._per_worker_listener_addrs[i]
                 )
                 worker_listener_fd = Int(pwl_ptr[].as_raw_fd())

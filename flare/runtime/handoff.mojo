@@ -39,7 +39,7 @@ struct HandoffQueue(Defaultable, Movable):
     var tail: Int
     var count: Int
     var capacity: Int
-    var mu: Pointer[UInt8, MutUntrackedOrigin]
+    var mu: Pointer[UInt8, MutUnsafeUntrackedOrigin]
     var pushes: Int
     var pops: Int
     var refused: Int
@@ -153,7 +153,7 @@ struct HandoffPolicy(Copyable, Defaultable):
 struct WorkerHandoffPool(Movable):
     """One :class:`HandoffQueue` per worker, addressable by worker id."""
 
-    var queues: Pointer[HandoffQueue, MutUntrackedOrigin]
+    var queues: Pointer[HandoffQueue, MutUnsafeUntrackedOrigin]
     var num: Int
     var policy: HandoffPolicy
 

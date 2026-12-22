@@ -235,7 +235,7 @@ def run_reactor_loop_shared[
 trait _EpollDriver:
     def on_read(
         self,
-        ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+        ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
         evt: Event,
         config: ServerConfig,
     ) raises -> StepResult:
@@ -243,7 +243,7 @@ trait _EpollDriver:
 
     def on_read_again(
         self,
-        ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+        ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
         config: ServerConfig,
     ) raises -> StepResult:
         ...
@@ -257,13 +257,13 @@ struct _StaticDriver(_EpollDriver):
 
     def on_read(
         self,
-        ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+        ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
         evt: Event,
         config: ServerConfig,
     ) raises -> StepResult:
         ch_ptr[].short_read_ok = not evt.is_hup()
         return ch_ptr[].on_readable_static(
-            Pointer[StaticResponse, MutUntrackedOrigin](
+            Pointer[StaticResponse, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=self.resp_addr
             )[],
             config,
@@ -271,11 +271,11 @@ struct _StaticDriver(_EpollDriver):
 
     def on_read_again(
         self,
-        ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+        ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
         config: ServerConfig,
     ) raises -> StepResult:
         return ch_ptr[].on_readable_static(
-            Pointer[StaticResponse, MutUntrackedOrigin](
+            Pointer[StaticResponse, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=self.resp_addr
             )[],
             config,
@@ -290,12 +290,12 @@ struct _CancelDriver[CH: CancelHandler](_EpollDriver):
 
     def on_read(
         self,
-        ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+        ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
         evt: Event,
         config: ServerConfig,
     ) raises -> StepResult:
         return ch_ptr[].on_readable_cancel(
-            Pointer[Self.CH, MutUntrackedOrigin](
+            Pointer[Self.CH, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=self.handler_addr
             )[],
             config,
@@ -303,11 +303,11 @@ struct _CancelDriver[CH: CancelHandler](_EpollDriver):
 
     def on_read_again(
         self,
-        ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+        ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
         config: ServerConfig,
     ) raises -> StepResult:
         return ch_ptr[].on_readable_cancel(
-            Pointer[Self.CH, MutUntrackedOrigin](
+            Pointer[Self.CH, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=self.handler_addr
             )[],
             config,
@@ -322,12 +322,12 @@ struct _ViewDriver[VH: ViewHandler](_EpollDriver):
 
     def on_read(
         self,
-        ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+        ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
         evt: Event,
         config: ServerConfig,
     ) raises -> StepResult:
         return ch_ptr[].on_readable_view(
-            Pointer[Self.VH, MutUntrackedOrigin](
+            Pointer[Self.VH, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=self.handler_addr
             )[],
             config,
@@ -335,11 +335,11 @@ struct _ViewDriver[VH: ViewHandler](_EpollDriver):
 
     def on_read_again(
         self,
-        ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+        ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
         config: ServerConfig,
     ) raises -> StepResult:
         return ch_ptr[].on_readable_view(
-            Pointer[Self.VH, MutUntrackedOrigin](
+            Pointer[Self.VH, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=self.handler_addr
             )[],
             config,

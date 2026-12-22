@@ -61,7 +61,7 @@ def _work(arg: _OpaquePtr) -> _OpaquePtr:
     var acc = Int(arg) & 0xFF
     for i in range(10_000):
         acc = acc * 31 + i
-    var sink = Pointer[Int64, MutUntrackedOrigin](
+    var sink = Pointer[Int64, MutUnsafeUntrackedOrigin](
         unsafe_from_address=Int(arg)
     ).unsafe_bitcast[Scalar[DType.int64]]()
     _ = Atomic[Int64].fetch_add(sink, Int64(acc & 1))

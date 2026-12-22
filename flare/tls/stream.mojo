@@ -29,15 +29,19 @@ from .error import (
 )
 
 comptime _CERT_SUBJ_LEN: Int = 512
-comptime _FnCStr0 = def() thin abi("C") -> Pointer[UInt8, MutUntrackedOrigin]
-comptime _FnCStr1 = def(Int) thin abi("C") -> Pointer[UInt8, MutUntrackedOrigin]
+comptime _FnCStr0 = def() thin abi("C") -> Pointer[
+    UInt8, MutUnsafeUntrackedOrigin
+]
+comptime _FnCStr1 = def(Int) thin abi("C") -> Pointer[
+    UInt8, MutUnsafeUntrackedOrigin
+]
 comptime _FnInt1 = def(Int) thin abi("C") -> c_int
 comptime _FnInt2 = def(Int, Int) thin abi("C") -> c_int
 comptime _FnPtr1 = def(Int) thin abi("C") -> Int
 comptime _FnVoid1 = def(Int) thin abi("C") -> None
 
 
-def _ptr_to_string(p: Pointer[UInt8, MutUntrackedOrigin]) -> String:
+def _ptr_to_string(p: Pointer[UInt8, MutUnsafeUntrackedOrigin]) -> String:
     return String(
         StringSpan(
             unsafe_from_utf8=CStringSpan(

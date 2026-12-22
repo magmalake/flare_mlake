@@ -106,14 +106,14 @@ from .io_uring_abi import (
 struct IoUringSqe(Movable):
     """A 64-byte ``io_uring_sqe`` wrapper."""
 
-    var _buf: Pointer[UInt8, MutUntrackedOrigin]
+    var _buf: Pointer[UInt8, MutUnsafeUntrackedOrigin]
 
     def __init__(out self) raises:
         """Allocate a 64-byte SQE buffer, zero-initialised."""
         var raw = alloc(Layout[UInt8](length=IO_URING_SQE_BYTES)).unsafe_leak()
         for i in range(IO_URING_SQE_BYTES):
             raw.unsafe_offset(i).unsafe_write(UInt8(0))
-        self._buf = Pointer[UInt8, MutUntrackedOrigin](
+        self._buf = Pointer[UInt8, MutUnsafeUntrackedOrigin](
             unsafe_from_address=Int(raw)
         )
 
@@ -123,7 +123,7 @@ struct IoUringSqe(Movable):
             self._buf.unsafe_free()
 
     @always_inline
-    def as_bytes(self) -> Pointer[UInt8, MutUntrackedOrigin]:
+    def as_bytes(self) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
         """Return the raw 64-byte buffer pointer."""
         return self._buf
 
@@ -183,7 +183,7 @@ struct IoUringSqe(Movable):
 
 
 @always_inline
-def encode_sqe_zero(buf: Pointer[UInt8, MutUntrackedOrigin]) -> None:
+def encode_sqe_zero(buf: Pointer[UInt8, MutUnsafeUntrackedOrigin]) -> None:
     """Zero the 64-byte SQE buffer at ``buf`` in preparation for a ``prep_*`` helper.
     """
     debug_assert[assert_mode="safe"](
@@ -195,7 +195,7 @@ def encode_sqe_zero(buf: Pointer[UInt8, MutUntrackedOrigin]) -> None:
 
 @always_inline
 def prep_nop(
-    buf: Pointer[UInt8, MutUntrackedOrigin], user_data: UInt64
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin], user_data: UInt64
 ) -> None:
     """Write an ``IORING_OP_NOP`` SQE at ``buf``."""
     encode_sqe_zero(buf)
@@ -205,7 +205,7 @@ def prep_nop(
 
 @always_inline
 def prep_accept(
-    buf: Pointer[UInt8, MutUntrackedOrigin],
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin],
     fd: Int,
     addr: UInt64,
     addrlen_ptr: UInt64,
@@ -227,7 +227,7 @@ def prep_accept(
 
 @always_inline
 def prep_multishot_accept(
-    buf: Pointer[UInt8, MutUntrackedOrigin],
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin],
     fd: Int,
     addr: UInt64,
     addrlen_ptr: UInt64,
@@ -242,7 +242,7 @@ def prep_multishot_accept(
 
 @always_inline
 def prep_recv(
-    buf: Pointer[UInt8, MutUntrackedOrigin],
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin],
     fd: Int,
     rx_buf: UInt64,
     rx_len: Int,
@@ -274,7 +274,7 @@ def prep_recv(
 
 @always_inline
 def prep_provide_buffers(
-    buf: Pointer[UInt8, MutUntrackedOrigin],
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin],
     addr: UInt64,
     nbytes_per_buf: Int,
     nbufs: Int,
@@ -303,7 +303,7 @@ def prep_provide_buffers(
 
 @always_inline
 def prep_recv_buffer_select(
-    buf: Pointer[UInt8, MutUntrackedOrigin],
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin],
     fd: Int,
     bgid: UInt16,
     recv_flags: UInt32,
@@ -334,7 +334,7 @@ def prep_recv_buffer_select(
 
 @always_inline
 def prep_read(
-    buf: Pointer[UInt8, MutUntrackedOrigin],
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin],
     fd: Int,
     rx_buf: UInt64,
     rx_len: Int,
@@ -359,7 +359,7 @@ def prep_read(
 
 @always_inline
 def prep_poll_add(
-    buf: Pointer[UInt8, MutUntrackedOrigin],
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin],
     fd: Int,
     poll_mask: UInt32,
     user_data: UInt64,
@@ -380,7 +380,7 @@ def prep_poll_add(
 
 @always_inline
 def prep_poll_remove(
-    buf: Pointer[UInt8, MutUntrackedOrigin],
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin],
     target_user_data: UInt64,
     user_data: UInt64,
 ) -> None:
@@ -393,7 +393,7 @@ def prep_poll_remove(
 
 @always_inline
 def prep_send(
-    buf: Pointer[UInt8, MutUntrackedOrigin],
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin],
     fd: Int,
     tx_buf: UInt64,
     tx_len: Int,
@@ -418,7 +418,7 @@ def prep_send(
 
 @always_inline
 def prep_writev(
-    buf: Pointer[UInt8, MutUntrackedOrigin],
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin],
     fd: Int,
     iovec_addr: UInt64,
     iovec_count: Int,
@@ -445,7 +445,7 @@ def prep_writev(
 
 @always_inline
 def prep_close(
-    buf: Pointer[UInt8, MutUntrackedOrigin], fd: Int, user_data: UInt64
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin], fd: Int, user_data: UInt64
 ) -> None:
     """Write an ``IORING_OP_CLOSE`` SQE at ``buf``."""
     debug_assert[assert_mode="safe"](
@@ -459,7 +459,7 @@ def prep_close(
 
 @always_inline
 def prep_async_cancel(
-    buf: Pointer[UInt8, MutUntrackedOrigin],
+    buf: Pointer[UInt8, MutUnsafeUntrackedOrigin],
     target_user_data: UInt64,
     user_data: UInt64,
 ) -> None:

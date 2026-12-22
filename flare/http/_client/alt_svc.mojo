@@ -217,10 +217,10 @@ struct AltSvcStore(Copyable):
         """Return ``True`` when the store is allocated."""
         return self._addr != 0
 
-    def _state(imm self) -> Pointer[_AltSvcState, MutUntrackedOrigin]:
+    def _state(imm self) -> Pointer[_AltSvcState, MutUnsafeUntrackedOrigin]:
         """Re-materialise a typed pointer from :attr:`_addr` (mirrors the :class:`ClientPool._state` pattern).
         """
-        return Pointer[UInt8, MutUntrackedOrigin](
+        return Pointer[UInt8, MutUnsafeUntrackedOrigin](
             unsafe_from_address=self._addr
         ).unsafe_bitcast[_AltSvcState]()
 

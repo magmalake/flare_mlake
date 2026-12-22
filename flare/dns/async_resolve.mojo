@@ -68,7 +68,7 @@ def resolve_async(host: String, cancel: Cancel) raises -> List[IpAddr]:
     var host_addr = Pool[String].alloc_move(host)
     var ctx_ptr = unsafe_alloc[_ResolveCtx](1)
     ctx_ptr.unsafe_write(_ResolveCtx(host_addr, 0, 0, 0))
-    var ctx_opaque = Pointer[UInt8, MutUntrackedOrigin](
+    var ctx_opaque = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=Int(ctx_ptr)
     )
 
@@ -139,15 +139,17 @@ comptime _R_CELLS = 7
 
 
 @always_inline
-def _rcell(block: Int, i: Int) -> Pointer[Int, MutUntrackedOrigin]:
-    return Pointer[Int, MutUntrackedOrigin](unsafe_from_address=block + 8 * i)
+def _rcell(block: Int, i: Int) -> Pointer[Int, MutUnsafeUntrackedOrigin]:
+    return Pointer[Int, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=block + 8 * i
+    )
 
 
 @always_inline
 def _ratomic(
     block: Int, i: Int
-) -> Pointer[Scalar[DType.int64], MutUntrackedOrigin]:
-    return Pointer[Scalar[DType.int64], MutUntrackedOrigin](
+) -> Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin]:
+    return Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin](
         unsafe_from_address=block + 8 * i
     )
 
@@ -167,10 +169,12 @@ def _rrelease(block: Int):
     _ = _close(c_int(_rcell(block, _R_RFD)[]))
     _ = _close(c_int(_rcell(block, _R_WFD)[]))
     _rfree_result(block)
-    Pointer[UInt8, MutUntrackedOrigin](
+    Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=_rcell(block, _R_HOST)[]
     ).unsafe_free()
-    Pointer[Int, MutUntrackedOrigin](unsafe_from_address=block).unsafe_free()
+    Pointer[Int, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=block
+    ).unsafe_free()
 
 
 def _background_entry(arg: _OpaquePtr) -> _OpaquePtr:
@@ -180,8 +184,8 @@ def _background_entry(arg: _OpaquePtr) -> _OpaquePtr:
     var res = 0
     try:
         var host = String(
-            unsafe_from_utf8=Span[UInt8, MutUntrackedOrigin](
-                unsafe_ptr=Pointer[UInt8, MutUntrackedOrigin](
+            unsafe_from_utf8=Span[UInt8, MutUnsafeUntrackedOrigin](
+                unsafe_ptr=Pointer[UInt8, MutUnsafeUntrackedOrigin](
                     unsafe_from_address=_rcell(block, _R_HOST)[]
                 ),
                 length=_rcell(block, _R_HOST_LEN)[],

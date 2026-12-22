@@ -245,7 +245,7 @@ def _apply_step_h2(
     mut reactor: Reactor,
     mut wheel: TimerWheel,
     mut timers: FdMap[UInt64],
-    h2_ptr: Pointer[Http2ConnHandle, MutUntrackedOrigin],
+    h2_ptr: Pointer[Http2ConnHandle, MutUnsafeUntrackedOrigin],
 ) raises:
     debug_assert[assert_mode="safe"](
         fd >= 0,
@@ -636,7 +636,7 @@ def _adopt_unified_stream(
     var addr: Int
     var kind: Int
     if tls_ctx_addr != 0:
-        var ctx_ptr = Pointer[UInt8, MutUntrackedOrigin](
+        var ctx_ptr = Pointer[UInt8, MutUnsafeUntrackedOrigin](
             unsafe_from_address=tls_ctx_addr
         ).unsafe_bitcast[ServerCtx]()
         try:

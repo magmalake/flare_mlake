@@ -295,13 +295,13 @@ struct _TlsHotFns(Copyable, ImplicitlyCopyable, Movable):
 
 
 def _tls_hot_fns_init() -> (
-    Optional[Pointer[NoneType, UntrackedOrigin[mut=True]]]
+    Optional[Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]]]
 ):
     try:
         var fns = _TlsHotFns(pinned_flare_lib["tls"]()[])
         var cell = alloc(Layout[_TlsHotFns](length=1)).unsafe_leak()
         cell.unsafe_write(fns^)
-        return Pointer[NoneType, UntrackedOrigin[mut=True]](
+        return Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]](
             unsafe_from_address=Int(cell)
         )
     except:
@@ -309,19 +309,19 @@ def _tls_hot_fns_init() -> (
 
 
 def _tls_hot_fns_keep(
-    p: Optional[Pointer[NoneType, UntrackedOrigin[mut=True]]]
+    p: Optional[Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]]]
 ):
     pass
 
 
-def _tls_hot_fns() raises -> Pointer[_TlsHotFns, MutUntrackedOrigin]:
+def _tls_hot_fns() raises -> Pointer[_TlsHotFns, MutUnsafeUntrackedOrigin]:
     """Process-wide cached OpenSSL hot-path FFI table (resolved once)."""
     var p = _get_global[
         "flare_tls_hot_fns", _tls_hot_fns_init, _tls_hot_fns_keep
     ]()
     if not p:
         raise Error("flare: cannot load libflare_tls.so")
-    return Pointer[_TlsHotFns, MutUntrackedOrigin](
+    return Pointer[_TlsHotFns, MutUnsafeUntrackedOrigin](
         unsafe_from_address=Int(p.value())
     )
 

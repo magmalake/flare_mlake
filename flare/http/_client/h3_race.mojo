@@ -55,7 +55,7 @@ def _race_worker(arg: _OpaquePtr) -> _OpaquePtr:
     """Pthread start routine: establish one leg's connection via the stored ``leg`` function and stash the outcome.
     """
     var a = arg.unsafe_bitcast[_RaceArg]()
-    var result = Pointer[_RaceResult, MutUntrackedOrigin](
+    var result = Pointer[_RaceResult, MutUnsafeUntrackedOrigin](
         unsafe_from_address=a[].result_addr
     )
     try:
@@ -82,10 +82,10 @@ def race_http3_h2_connect(
     var h2_arg = alloc(Layout[_RaceArg](length=1)).unsafe_leak()
     h2_arg.unsafe_write(_RaceArg(leg, client_addr, Int(h2_res), False, url))
 
-    var h3_ptr = Pointer[UInt8, MutUntrackedOrigin](
+    var h3_ptr = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=Int(h3_arg)
     )
-    var h2_ptr = Pointer[UInt8, MutUntrackedOrigin](
+    var h2_ptr = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=Int(h2_arg)
     )
 

@@ -34,12 +34,12 @@ struct _ScriptedWriter(_ChunkWriter):
     """
 
     var script: List[Int]
-    var state: Pointer[Int, MutUntrackedOrigin]
+    var state: Pointer[Int, MutUnsafeUntrackedOrigin]
 
     def __init__(out self, var script: List[Int]):
         self.script = script^
         var raw = alloc(Layout[Int](length=1 + _LOG_SLOTS)).unsafe_leak()
-        self.state = Pointer[Int, MutUntrackedOrigin](
+        self.state = Pointer[Int, MutUnsafeUntrackedOrigin](
             unsafe_from_address=Int(raw)
         )
         for i in range(1 + _LOG_SLOTS):

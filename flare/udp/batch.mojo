@@ -65,7 +65,7 @@ struct UdpBatchUnsupported(Copyable, Writable):
 
 
 @always_inline
-def _poke_u64(p: Pointer[UInt8, MutUntrackedOrigin], off: Int, v: UInt64):
+def _poke_u64(p: Pointer[UInt8, MutUnsafeUntrackedOrigin], off: Int, v: UInt64):
     for k in range(8):
         p.unsafe_offset(off + k).unsafe_write(
             UInt8(Int((v >> UInt64(k * 8)) & 0xFF))
@@ -73,7 +73,7 @@ def _poke_u64(p: Pointer[UInt8, MutUntrackedOrigin], off: Int, v: UInt64):
 
 
 @always_inline
-def _poke_u32(p: Pointer[UInt8, MutUntrackedOrigin], off: Int, v: UInt32):
+def _poke_u32(p: Pointer[UInt8, MutUnsafeUntrackedOrigin], off: Int, v: UInt32):
     for k in range(4):
         p.unsafe_offset(off + k).unsafe_write(
             UInt8(Int((v >> UInt32(k * 8)) & 0xFF))
@@ -81,13 +81,13 @@ def _poke_u32(p: Pointer[UInt8, MutUntrackedOrigin], off: Int, v: UInt32):
 
 
 @always_inline
-def _poke_u16(p: Pointer[UInt8, MutUntrackedOrigin], off: Int, v: UInt16):
+def _poke_u16(p: Pointer[UInt8, MutUnsafeUntrackedOrigin], off: Int, v: UInt16):
     p.unsafe_offset(off).unsafe_write(UInt8(Int(v & 0xFF)))
     p.unsafe_offset(off + 1).unsafe_write(UInt8(Int((v >> 8) & 0xFF)))
 
 
 @always_inline
-def _peek_u32(p: Pointer[UInt8, MutUntrackedOrigin], off: Int) -> UInt32:
+def _peek_u32(p: Pointer[UInt8, MutUnsafeUntrackedOrigin], off: Int) -> UInt32:
     var v = UInt32(0)
     for k in range(4):
         v = v | (UInt32(Int(p.unsafe_offset(off + k)[])) << UInt32(k * 8))
@@ -98,11 +98,11 @@ struct BatchReceiver(Movable):
     """Owns the ``mmsghdr`` vector + backing buffers for a single ``recvmmsg`` drain of up to ``capacity`` datagrams.
     """
 
-    var _mmsg: Pointer[UInt8, MutUntrackedOrigin]
-    var _iov: Pointer[UInt8, MutUntrackedOrigin]
-    var _names: Pointer[UInt8, MutUntrackedOrigin]
-    var _data: Pointer[UInt8, MutUntrackedOrigin]
-    var _ctrl: Pointer[UInt8, MutUntrackedOrigin]
+    var _mmsg: Pointer[UInt8, MutUnsafeUntrackedOrigin]
+    var _iov: Pointer[UInt8, MutUnsafeUntrackedOrigin]
+    var _names: Pointer[UInt8, MutUnsafeUntrackedOrigin]
+    var _data: Pointer[UInt8, MutUnsafeUntrackedOrigin]
+    var _ctrl: Pointer[UInt8, MutUnsafeUntrackedOrigin]
     var _capacity: Int
     var _max_payload: Int
     var _count: Int
@@ -178,7 +178,7 @@ struct BatchReceiver(Movable):
         """Number of datagrams from the last :meth:`recv`."""
         return self._count
 
-    def message(self, i: Int) -> Span[UInt8, MutUntrackedOrigin]:
+    def message(self, i: Int) -> Span[UInt8, MutUnsafeUntrackedOrigin]:
         """Borrow the ``i``-th received datagram's payload."""
         debug_assert[assert_mode="safe"](
             i >= 0 and i < self._count,
@@ -194,7 +194,7 @@ struct BatchReceiver(Movable):
         )
         if n > self._max_payload:
             n = self._max_payload  # MSG_TRUNC guard
-        return Span[UInt8, MutUntrackedOrigin](
+        return Span[UInt8, MutUnsafeUntrackedOrigin](
             unsafe_ptr=self._data.unsafe_offset(i * self._max_payload), length=n
         )
 
@@ -225,11 +225,13 @@ struct BatchReceiver(Movable):
         return _sockaddr_to_socket_addr(self._names.unsafe_offset(i * _NAME))
 
 
-def _alloc_zeroed(n: Int) -> Pointer[UInt8, MutUntrackedOrigin]:
+def _alloc_zeroed(n: Int) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     var raw = alloc(Layout[UInt8](length=n)).unsafe_leak()
     for i in range(n):
         raw.unsafe_offset(i).unsafe_write(UInt8(0))
-    return Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(raw))
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=Int(raw)
+    )
 
 
 def send_batch(

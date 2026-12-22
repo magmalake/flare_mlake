@@ -30,14 +30,14 @@ from flare.runtime._thread import (
 
 
 @always_inline
-def _dummy_arg() -> Pointer[UInt8, MutUntrackedOrigin]:
+def _dummy_arg() -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     # Non-null sentinel never dereferenced by _nop (Pointer is non-nullable).
-    return Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=1)
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=1)
 
 
 def _write_42(
-    arg: Pointer[UInt8, MutUntrackedOrigin],
-) -> Pointer[UInt8, MutUntrackedOrigin]:
+    arg: Pointer[UInt8, MutUnsafeUntrackedOrigin],
+) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     """Treat ``arg`` as a ``Pointer[Int]`` and write 42 to it."""
     var as_int_ptr = arg.unsafe_bitcast[Int]()
     as_int_ptr[] = 42
@@ -45,8 +45,8 @@ def _write_42(
 
 
 def _increment_counter(
-    arg: Pointer[UInt8, MutUntrackedOrigin],
-) -> Pointer[UInt8, MutUntrackedOrigin]:
+    arg: Pointer[UInt8, MutUnsafeUntrackedOrigin],
+) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     """Treat ``arg`` as ``Pointer[Int]``; non-atomic increment,
     fine because each test thread has its own counter.
     """
@@ -56,8 +56,8 @@ def _increment_counter(
 
 
 def _nop(
-    arg: Pointer[UInt8, MutUntrackedOrigin],
-) -> Pointer[UInt8, MutUntrackedOrigin]:
+    arg: Pointer[UInt8, MutUnsafeUntrackedOrigin],
+) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     """Do nothing; used to probe join semantics in isolation."""
     return arg
 
@@ -100,22 +100,22 @@ def test_spawn_join_noop() raises:
 @always_inline
 def _ptr_to_int(
     ref value: Int,
-) -> Pointer[UInt8, MutUntrackedOrigin]:
-    """Get a MutUntrackedOrigin-typed UInt8 pointer to a stack Int.
+) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
+    """Get a MutUnsafeUntrackedOrigin-typed UInt8 pointer to a stack Int.
 
     Safe here because every test joins the worker before ``value``
     goes out of scope.
     """
     var addr = Int(Pointer[Int, _](to=value))
-    return Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr)
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
 
 
 @always_inline
 def _ptr_to_u64(
     ref value: UInt64,
-) -> Pointer[UInt8, MutUntrackedOrigin]:
+) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     var addr = Int(Pointer[UInt64, _](to=value))
-    return Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr)
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
 
 
 def test_spawn_writes_argument() raises:
@@ -177,8 +177,8 @@ def test_many_spawn_join_cycles() raises:
 
 
 def _write_tid(
-    arg: Pointer[UInt8, MutUntrackedOrigin],
-) -> Pointer[UInt8, MutUntrackedOrigin]:
+    arg: Pointer[UInt8, MutUnsafeUntrackedOrigin],
+) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     var as_u64_ptr = arg.unsafe_bitcast[UInt64]()
     as_u64_ptr[] = current_thread_id()
     return _dummy_arg()

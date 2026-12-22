@@ -14,7 +14,7 @@ def _set_idle_timer(
     timeout_ms: Int,
     mut wheel: TimerWheel,
     mut timers: FdMap[UInt64],
-    conn_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+    conn_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
 ) raises:
     if not conn_ptr[].idle.extend(wheel.now_ms(), timeout_ms):
         return
@@ -42,7 +42,7 @@ def _rearm_unexpired[
         var fd = fired_fds[i]
         var addr = h1_of(conns[fd]) if fd in conns else 0
         if addr != 0:
-            var ch = Pointer[UInt8, MutUntrackedOrigin](
+            var ch = Pointer[UInt8, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=addr
             ).unsafe_bitcast[ConnHandle]()
             var left = ch[].idle.on_fire(now)
@@ -64,7 +64,7 @@ def _settle_idle_timer(
     fd: Int,
     mut wheel: TimerWheel,
     mut timers: FdMap[UInt64],
-    conn_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+    conn_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
 ) raises:
     """Make the connection's timer exact before the connection leaves its ``ConnHandle`` (protocol upgrade): the next owner of ``timers[fd]``
     """
