@@ -1,6 +1,6 @@
 [workspace]
 authors = ["ehsanmok <ehsanmok@users.noreply.github.com>"]
-channels = ["https://conda.modular.com/max", "conda-forge"]
+channels = ["https://conda.modular.com/max-nightly", "https://conda.modular.com/max", "conda-forge"]
 name = "flare"
 platforms = ["osx-arm64", "linux-aarch64", "linux-64"]
 version = "0.16.1"
@@ -44,7 +44,7 @@ scripts = ["flare/tls/ffi/build.sh", "flare/http/ffi/build.sh", "flare/tls/ffi/b
 # version that built it, so the pin is exact here and in recipe.yaml, and it
 # moves across all magmalake tins together. `mojo` rather than
 # `mojo-compiler`, for the `mojo format` the format tasks run.
-mojo             = "==1.3.0"
+mojo             = "==1.4.0.dev2026122109"
 openssl          = ">=3.6.1,<4"    # TLS: libssl + libcrypto (SHA-1 for WS handshake)
 ca-certificates  = ">=2025.1.31"   # TLS default CA bundle → $CONDA_PREFIX/ssl/cacert.pem
 zlib             = ">=1.3.1,<2"    # HTTP: Content-Encoding gzip/deflate decompression
@@ -59,11 +59,11 @@ libdeflate       = ">=1.22,<2"     # HTTP: gzip encoder for Content-Encoding res
 # fixed upstream now; the org-consistency one is what remains.) Pinned at
 # json_mlake's port to the same Mojo release; recipe.yaml builds flare.mojoc
 # against the same commit.
-json_mlake       = { git = "https://github.com/magmalake/json_mlake.git", rev = "f9414da0aaa3bc060e1c951779b84d63150058c9" }
+json_mlake       = { git = "https://github.com/magmalake/json_mlake.git", rev = "636a89a7d7b83eea593361f65c65d5741d4de2d4" }
 # flare's threading is an adapter over threads.mojo (flare/runtime/_thread.mojo)
 # rather than its own pthread binding, so `threads` has to be importable to
 # compile flare at all. Pinned at threads' port to the same Mojo release.
-threads-mojo     = { git = "https://github.com/magmalake/threads.mojo.git", rev = "38cbba69da4b22de0996c0bb8acd527a1d74d361" }
+threads-mojo     = { git = "https://github.com/magmalake/threads.mojo.git", rev = "5966a17ad1c40d55960cd4a1149cf76a5e81db34" }
 
 # g++ is a BUILD-time dep on Linux: the activation scripts
 # (flare/tls/ffi/build.sh, flare/http/ffi/build.sh) invoke g++ to compile
@@ -116,7 +116,7 @@ heaptrack  = ">=1.5"
 # magmalake/mozz_mlake rather than ehsanmok/mozz, same org-consistency reason
 # as json above. Keyed by the package name (mozz_mlake); the Mojo module it
 # installs is still imported as `mozz`.
-mozz_mlake = { git = "https://github.com/magmalake/mozz_mlake.git", rev = "cf1b6831a2b128fed798215ce691ef8cb63d59e0" }
+mozz_mlake = { git = "https://github.com/magmalake/mozz_mlake.git", rev = "c7b59e6741e9af6607b18f02ecdf892390ea8e3d" }
 
 # ── Code-metrics tooling (complexity + coverage proxy) ───────────────────────
 # Opt in with: pixi run -e metrics metrics

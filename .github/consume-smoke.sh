@@ -27,22 +27,22 @@ cat > pixi.toml <<TOML
 name = "consume-smoke"
 # Git dependencies are source dependencies, which pixi gates behind this.
 preview = ["pixi-build"]
-channels = ["file://$CHANNEL", "https://conda.modular.com/max", "conda-forge"]
+channels = ["file://$CHANNEL", "https://conda.modular.com/max-nightly", "https://conda.modular.com/max", "conda-forge"]
 platforms = ["$PLATFORM"]
 
 [dependencies]
-mojo = "==1.3.0"
+mojo = "==1.4.0.dev2026122109"
 flare_mlake = "*"
 # flare imports `threads` since its threading became an adapter over
 # threads.mojo, and the recipe takes threads-mojo as a run requirement. It is
 # a pixi source tin rather than a package on any channel, so a consumer
 # declares it as a git dependency — which is also what 'pixi shelf add' writes.
-threads-mojo = { git = "https://github.com/magmalake/threads.mojo.git", rev = "38cbba69da4b22de0996c0bb8acd527a1d74d361" }
+threads-mojo = { git = "https://github.com/magmalake/threads.mojo.git", rev = "5966a17ad1c40d55960cd4a1149cf76a5e81db34" }
 # flare_mlake depends on json_mlake rather than vendoring json's source, so a
 # consumer needs it too. Declared here as a git source dependency, which is
 # exactly how mojoshelf tins are consumed ('pixi shelf add' writes the same
 # shape, pinned at the published revision).
-json_mlake = { git = "https://github.com/magmalake/json_mlake.git", rev = "f9414da0aaa3bc060e1c951779b84d63150058c9" }
+json_mlake = { git = "https://github.com/magmalake/json_mlake.git", rev = "636a89a7d7b83eea593361f65c65d5741d4de2d4" }
 TOML
 
 cat > smoke.mojo <<'MOJO'
