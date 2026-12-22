@@ -54,7 +54,9 @@ def buf_pool_free(addr: Int):
     """Release a :struct:`BufferPool` created by :func:`buf_pool_new`."""
     if addr == 0:
         return
-    var p = Pointer[BufferPool, MutUntrackedOrigin](unsafe_from_address=addr)
+    var p = Pointer[BufferPool, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=addr
+    )
     p.unsafe_deinit_pointee()
     p.unsafe_free()
 
@@ -65,9 +67,9 @@ def buf_pool_acquire(addr: Int, mut buf: List[UInt8]):
     """
     if addr == 0 or buf.capacity() > 0:
         return
-    Pointer[BufferPool, MutUntrackedOrigin](unsafe_from_address=addr)[].acquire(
-        buf
-    )
+    Pointer[BufferPool, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=addr
+    )[].acquire(buf)
 
 
 @always_inline
@@ -76,6 +78,6 @@ def buf_pool_release(addr: Int, mut buf: List[UInt8]):
     buf.clear()
     if addr == 0 or buf.capacity() == 0:
         return
-    Pointer[BufferPool, MutUntrackedOrigin](unsafe_from_address=addr)[].release(
-        buf
-    )
+    Pointer[BufferPool, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=addr
+    )[].release(buf)

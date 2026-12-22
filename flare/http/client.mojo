@@ -141,7 +141,7 @@ def _race_connect_leg(
 ) raises -> Bool:
     """Happy-eyeballs connect-leg trampoline: re-materialise the :class:`HttpClient` from its address, parse ``url`` (Url is move-only
     """
-    var client = Pointer[HttpClient, MutUntrackedOrigin](
+    var client = Pointer[HttpClient, MutUnsafeUntrackedOrigin](
         unsafe_from_address=client_addr
     )
     var u = Url.parse(url)

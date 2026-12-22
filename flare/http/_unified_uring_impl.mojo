@@ -551,7 +551,7 @@ def run_uring_unified_reactor_loop_shared[
                 continue
 
             var n = Int(comp.res)
-            var pool_ptr = Pointer[UInt8, MutUntrackedOrigin](
+            var pool_ptr = Pointer[UInt8, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=pool_addr
             )
             var buf = pool_ptr.unsafe_offset((bid * _URING_BR_BUF_SIZE))

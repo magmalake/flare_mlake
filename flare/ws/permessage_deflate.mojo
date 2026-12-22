@@ -202,7 +202,9 @@ def _pmd_run_all(
         out.resize(unsafe_uninit_length=count)
         unsafe_memcpy(
             dest=out.unsafe_ptr(),
-            src=Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr),
+            src=Pointer[UInt8, MutUnsafeUntrackedOrigin](
+                unsafe_from_address=addr
+            ),
             count=count,
         )
     var fn_free = pinned_dl_sym[

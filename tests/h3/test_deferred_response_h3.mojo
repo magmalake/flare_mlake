@@ -47,8 +47,8 @@ from flare.tls import RustlsQuicConnector
 
 comptime _FIXDIR: String = "tests/tls/fixtures/rustls-quic-client/"
 
-comptime _I64P = Pointer[Scalar[DType.int64], MutUntrackedOrigin]
-comptime _Opaque = Pointer[UInt8, MutUntrackedOrigin]
+comptime _I64P = Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin]
+comptime _Opaque = Pointer[UInt8, MutUnsafeUntrackedOrigin]
 
 comptime C_POLLS = 0
 comptime C_REL = 1
@@ -264,7 +264,7 @@ def _null() -> _Opaque:
 
 def _serve_entry(arg: _Opaque) -> _Opaque:
     var run = arg.unsafe_bitcast[_Run]()
-    var srv = Pointer[HttpServer, MutUntrackedOrigin](
+    var srv = Pointer[HttpServer, MutUnsafeUntrackedOrigin](
         unsafe_from_address=run[].srv
     )
     var app = run[].app.copy()

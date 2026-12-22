@@ -41,25 +41,27 @@ def find_flare_lib(name: String) -> String:
 
 def _pinned_init[
     name: StaticString
-]() -> Optional[Pointer[NoneType, UntrackedOrigin[mut=True]]]:
+]() -> Optional[Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]]]:
     try:
         var lib = OwnedDLHandle(find_flare_lib(name))
         var cell = alloc(Layout[OwnedDLHandle](length=1)).unsafe_leak()
         cell.unsafe_write(lib^)
-        return Pointer[NoneType, UntrackedOrigin[mut=True]](
+        return Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]](
             unsafe_from_address=Int(cell)
         )
     except:
         return None
 
 
-def _pinned_keep(p: Optional[Pointer[NoneType, UntrackedOrigin[mut=True]]]):
+def _pinned_keep(
+    p: Optional[Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]]]
+):
     pass
 
 
 def pinned_flare_lib[
     name: StaticString
-]() raises -> Pointer[OwnedDLHandle, MutUntrackedOrigin]:
+]() raises -> Pointer[OwnedDLHandle, MutUnsafeUntrackedOrigin]:
     """The process-wide handle to ``libflare_<name>.so``, opened once."""
     var p = _get_global[
         "flare_dylib_" + name, _pinned_init[name], _pinned_keep
@@ -73,20 +75,20 @@ def pinned_flare_lib[
             _ = OwnedDLHandle(_lib_in(dir, name))
         _ = open_library("flare", file)
         raise Error("flare: cannot load " + file)
-    return Pointer[OwnedDLHandle, MutUntrackedOrigin](
+    return Pointer[OwnedDLHandle, MutUnsafeUntrackedOrigin](
         unsafe_from_address=Int(p.value())
     )
 
 
 def _sym_init[
     lib_name: StaticString, sym_name: StaticString
-]() -> Optional[Pointer[NoneType, UntrackedOrigin[mut=True]]]:
+]() -> Optional[Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]]]:
     try:
         ref lib = pinned_flare_lib[lib_name]()[]
         var opt = lib.get_symbol[NoneType](sym_name)
         if not opt:
             return None
-        return Pointer[NoneType, UntrackedOrigin[mut=True]](
+        return Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]](
             unsafe_from_address=Int(opt.value())
         )
     except:

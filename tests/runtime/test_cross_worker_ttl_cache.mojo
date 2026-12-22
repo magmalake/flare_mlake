@@ -434,7 +434,9 @@ struct _StressArg(Movable):
 def _bump(counters: Int, idx: Int, n: Int):
     if n == 0:
         return
-    var cells = Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=counters)
+    var cells = Pointer[Int64, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=counters
+    )
     var slot = cells.unsafe_offset(idx).unsafe_bitcast[Scalar[DType.int64]]()
     _ = Atomic[Int64].fetch_add(slot, Int64(n))
 
@@ -442,7 +444,7 @@ def _bump(counters: Int, idx: Int, n: Int):
 def _stress_worker(arg: _OpaquePtr) -> _OpaquePtr:
     """One worker: random put/get/invalidate on a shared store. Takes
     ownership of its handle copy, so the copy is dropped on this thread."""
-    var p = Pointer[UInt8, MutUntrackedOrigin](
+    var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=Int(arg)
     ).unsafe_bitcast[_StressArg]()
     var a = p.unsafe_take_pointee()

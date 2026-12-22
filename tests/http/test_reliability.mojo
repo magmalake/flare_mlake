@@ -39,7 +39,7 @@ struct AlwaysFiveHundredHandler(Copyable, Defaultable, Handler):
 
     def serve(self, req: Request) raises -> Response:
         if self.calls_ptr != 0:
-            var p = Pointer[Int, MutUntrackedOrigin](
+            var p = Pointer[Int, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=self.calls_ptr
             )
             p[] = p[] + 1
@@ -73,7 +73,7 @@ struct EventuallyOkHandler(Copyable, Defaultable, Handler):
     def serve(self, req: Request) raises -> Response:
         if self.counter_ptr == 0:
             return ok(String("no-counter"))
-        var p = Pointer[Int, MutUntrackedOrigin](
+        var p = Pointer[Int, MutUnsafeUntrackedOrigin](
             unsafe_from_address=self.counter_ptr
         )
         var n = p[]
@@ -92,12 +92,12 @@ def _new_counter() -> Int:
 
 
 def _read_counter(addr: Int) -> Int:
-    var p = Pointer[Int, MutUntrackedOrigin](unsafe_from_address=addr)
+    var p = Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
     return p[]
 
 
 def _free_counter(addr: Int):
-    var p = Pointer[Int, MutUntrackedOrigin](unsafe_from_address=addr)
+    var p = Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
     p.unsafe_free()
 
 
@@ -382,7 +382,7 @@ struct SlowFailHandler(Copyable, Handler):
         self.hold_ms = hold_ms
 
     def serve(self, req: Request) raises -> Response:
-        var p = Pointer[Int, MutUntrackedOrigin](
+        var p = Pointer[Int, MutUnsafeUntrackedOrigin](
             unsafe_from_address=self.calls_ptr
         )
         p[] = p[] + 1
@@ -416,7 +416,7 @@ struct CountingOkHandler(Copyable, Handler):
         self.calls_ptr = calls_ptr
 
     def serve(self, req: Request) raises -> Response:
-        var p = Pointer[Int, MutUntrackedOrigin](
+        var p = Pointer[Int, MutUnsafeUntrackedOrigin](
             unsafe_from_address=self.calls_ptr
         )
         p[] = p[] + 1
@@ -442,12 +442,12 @@ struct ProbeInnerHandler(Copyable, Handler):
         self.state_ptr = state_ptr
 
     def serve(self, req: Request) raises -> Response:
-        var p = Pointer[Int, MutUntrackedOrigin](
+        var p = Pointer[Int, MutUnsafeUntrackedOrigin](
             unsafe_from_address=self.state_ptr
         )
         if p[] == 0:
             return Response(status=500, reason=String("Internal Server Error"))
-        var q = Pointer[Int, MutUntrackedOrigin](
+        var q = Pointer[Int, MutUnsafeUntrackedOrigin](
             unsafe_from_address=self.state_ptr + 8
         )
         q[] = self.other.serve(req).status

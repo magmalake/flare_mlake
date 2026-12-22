@@ -9,7 +9,7 @@ from std.sys.info import CompilationTarget
 from std.time import perf_counter_ns
 
 
-comptime _OpaquePtr = Pointer[UInt8, MutUntrackedOrigin]
+comptime _OpaquePtr = Pointer[UInt8, MutUnsafeUntrackedOrigin]
 
 comptime _CELL_ARG: Int = 0
 comptime _CELL_STATE: Int = 1
@@ -25,9 +25,9 @@ comptime _STATE_DETACHED: Int64 = 2
 @always_inline
 def _slot(
     cell: Int, i: Int
-) -> Pointer[Scalar[DType.int64], MutUntrackedOrigin]:
+) -> Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin]:
     return (
-        Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=cell)
+        Pointer[Int64, MutUnsafeUntrackedOrigin](unsafe_from_address=cell)
         .unsafe_offset(i)
         .unsafe_bitcast[Scalar[DType.int64]]()
     )
@@ -63,7 +63,9 @@ def _destroy_cell(cell: Int):
     external_call["KGEN_CompilerRT_AsyncRT_DestroyChain", NoneType](
         _chain(cell)
     )
-    Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=cell).unsafe_free()
+    Pointer[Int64, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=cell
+    ).unsafe_free()
 
 
 def _asyncrt_trampoline[
@@ -153,20 +155,22 @@ comptime _POOL_ALIVE: Int64 = 1
 comptime _POOL_DEAD: Int64 = 2
 
 
-def _pool_cell_init() -> Optional[Pointer[NoneType, UntrackedOrigin[mut=True]]]:
+def _pool_cell_init() -> (
+    Optional[Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]]]
+):
     var raw = alloc(Layout[Int64](length=2)).unsafe_leak()
     raw.unsafe_offset(0).unsafe_write(Int64(0))
     raw.unsafe_offset(1).unsafe_write(Int64(0))
-    return Pointer[NoneType, UntrackedOrigin[mut=True]](
+    return Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]](
         unsafe_from_address=Int(raw)
     )
 
 
 def _pool_cell_destroy(
-    p: Optional[Pointer[NoneType, UntrackedOrigin[mut=True]]]
+    p: Optional[Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]]]
 ):
     if p:
-        Pointer[Int64, MutUntrackedOrigin](
+        Pointer[Int64, MutUnsafeUntrackedOrigin](
             unsafe_from_address=Int(p.value())
         ).unsafe_free()
 

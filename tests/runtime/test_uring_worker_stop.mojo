@@ -52,7 +52,7 @@ def test_idle_uring_worker_is_joined_by_drain() raises:
         pin_cores=False,
     )
     assert_equal(len(s._per_worker_listener_addrs), 1)
-    var lp = Pointer[TcpListener, MutUntrackedOrigin](
+    var lp = Pointer[TcpListener, MutUnsafeUntrackedOrigin](
         unsafe_from_address=s._per_worker_listener_addrs[0]
     )
     var port = lp[].local_addr().port

@@ -49,15 +49,17 @@ def _new_cells(n: Int) -> Int:
 
 
 def _free_cells(addr: Int):
-    Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_free()
+    Pointer[Int64, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=addr
+    ).unsafe_free()
 
 
 @always_inline
 def _cell(
     addr: Int, i: Int
-) -> Pointer[Scalar[DType.int64], MutUntrackedOrigin]:
+) -> Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin]:
     return (
-        Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr)
+        Pointer[Int64, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
         .unsafe_offset(i)
         .unsafe_bitcast[Scalar[DType.int64]]()
     )
@@ -127,7 +129,7 @@ def _spawn_and_join_child(arg: _OpaquePtr) -> _OpaquePtr:
 
 def _mask_bits(mask: Int) -> Int:
     var n = 0
-    var p = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=mask)
+    var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=mask)
     for i in range(128):
         var b = p.unsafe_offset(i)[]
         while b != 0:
@@ -137,8 +139,8 @@ def _mask_bits(mask: Int) -> Int:
 
 
 def _masks_equal(a: Int, b: Int) -> Bool:
-    var pa = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a)
-    var pb = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=b)
+    var pa = Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=a)
+    var pb = Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=b)
     for i in range(128):
         if pa.unsafe_offset(i)[] != pb.unsafe_offset(i)[]:
             return False

@@ -55,8 +55,8 @@ comptime _READ_CAP: Int = _INBOUND_BOUND + _READ_CHUNK
 """Bytes of plaintext a single fill may return: the bound plus one read."""
 
 
-def _null() -> Pointer[UInt8, MutUntrackedOrigin]:
-    return Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=1)
+def _null() -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=1)
 
 
 # ── Fill-bound test ─────────────────────────────────────────────────────────
@@ -76,8 +76,8 @@ struct _FillPeer(Movable):
 
 
 def _fill_thread(
-    arg: Pointer[UInt8, MutUntrackedOrigin]
-) -> Pointer[UInt8, MutUntrackedOrigin]:
+    arg: Pointer[UInt8, MutUnsafeUntrackedOrigin]
+) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     var peer = arg.unsafe_bitcast[_FillPeer]()
     try:
         var cfg = TlsConfig(ca_bundle=_CA)
@@ -139,7 +139,7 @@ def test_tls_fill_inbound_stops_at_the_read_bound() raises:
     var peer = _FillPeer(client^, payload^)
     var peer_addr = Int(Pointer[_FillPeer, _](to=peer))
     var th = ThreadHandle.spawn_os[_fill_thread](
-        Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=peer_addr)
+        Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=peer_addr)
     )
 
     var handshaken = False
@@ -232,9 +232,11 @@ struct _InOrder(Handler):
     behind a pointer the test owns and reads after the pump.
     """
 
-    var progress: Pointer[_Progress, MutUntrackedOrigin]
+    var progress: Pointer[_Progress, MutUnsafeUntrackedOrigin]
 
-    def __init__(out self, progress: Pointer[_Progress, MutUntrackedOrigin]):
+    def __init__(
+        out self, progress: Pointer[_Progress, MutUnsafeUntrackedOrigin]
+    ):
         self.progress = progress
 
     def serve(self, req: Request) raises -> Response:
@@ -258,8 +260,8 @@ struct _H2Peer(Movable):
 
 
 def _h2_peer_thread(
-    arg: Pointer[UInt8, MutUntrackedOrigin]
-) -> Pointer[UInt8, MutUntrackedOrigin]:
+    arg: Pointer[UInt8, MutUnsafeUntrackedOrigin]
+) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     var peer = arg.unsafe_bitcast[_H2Peer]()
     try:
         var cfg = TlsConfig(ca_bundle=_CA)
@@ -342,7 +344,7 @@ def test_tls_burst_of_over_a_megabyte_is_served_in_order() raises:
     var peer = _H2Peer(client^)
     var peer_addr = Int(Pointer[_H2Peer, _](to=peer))
     var th = ThreadHandle.spawn_os[_h2_peer_thread](
-        Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=peer_addr)
+        Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=peer_addr)
     )
 
     var handshaken = False
@@ -362,7 +364,7 @@ def test_tls_burst_of_over_a_megabyte_is_served_in_order() raises:
     var progress = _Progress()
     var progress_addr = Int(Pointer[_Progress, _](to=progress))
     var handler = _InOrder(
-        Pointer[_Progress, MutUntrackedOrigin](
+        Pointer[_Progress, MutUnsafeUntrackedOrigin](
             unsafe_from_address=progress_addr
         )
     )

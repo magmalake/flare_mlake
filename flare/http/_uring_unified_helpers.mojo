@@ -142,7 +142,7 @@ def _sniff_h2_preface(data: Span[UInt8, _]) -> Int:
 def _uring_submit_h1_write(
     fd: Int,
     conn_id: UInt64,
-    ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+    ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
     mut ureactor: UringReactor,
 ) raises:
     ureactor.submit_send(
@@ -158,7 +158,7 @@ def _uring_submit_h1_write(
 def _uring_try_inline_h1_send(
     fd: Int,
     conn_id: UInt64,
-    ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+    ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
     mut ureactor: UringReactor,
 ) raises -> Bool:
     """Attempt a non-blocking ``send(2)`` inline before falling back to ``IORING_OP_SEND``.
@@ -834,7 +834,7 @@ def _uring_drive_pending[
 def _uring_h1_finish_park_resume(
     fd: Int,
     conn_id: UInt64,
-    ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+    ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
     config: ServerConfig,
     mut ureactor: UringReactor,
     submit_send: Bool,

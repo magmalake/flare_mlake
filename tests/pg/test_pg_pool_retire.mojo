@@ -462,7 +462,7 @@ def _app(
 
 # ── An HttpServer on an OS thread ───────────────────────────────────────────
 
-comptime _Opaque = Pointer[UInt8, MutUntrackedOrigin]
+comptime _Opaque = Pointer[UInt8, MutUnsafeUntrackedOrigin]
 
 
 struct _Run(Movable):
@@ -478,15 +478,15 @@ struct _Run(Movable):
         self.started = Int(p)
 
 
-def _flag(addr: Int) -> Pointer[Scalar[DType.int64], MutUntrackedOrigin]:
-    return Pointer[Scalar[DType.int64], MutUntrackedOrigin](
+def _flag(addr: Int) -> Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin]:
+    return Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin](
         unsafe_from_address=addr
     )
 
 
 def _serve_entry(arg: _Opaque) -> _Opaque:
     var run = arg.unsafe_bitcast[_Run]()
-    var srv = Pointer[HttpServer, MutUntrackedOrigin](
+    var srv = Pointer[HttpServer, MutUnsafeUntrackedOrigin](
         unsafe_from_address=run[].srv
     )
     var app = run[].app.copy()

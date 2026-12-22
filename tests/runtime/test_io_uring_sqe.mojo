@@ -129,7 +129,9 @@ def test_encode_sqe_zero_clears_dirty_buffer() raises:
     var raw = alloc(Layout[UInt8](length=IO_URING_SQE_BYTES)).unsafe_leak()
     for i in range(IO_URING_SQE_BYTES):
         raw.unsafe_offset(i).unsafe_write(UInt8(0xAB))
-    var p = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(raw))
+    var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=Int(raw)
+    )
     encode_sqe_zero(p)
     for i in range(IO_URING_SQE_BYTES):
         assert_equal(Int(p[unsafe_offset=i]), 0)
@@ -332,7 +334,9 @@ def test_decode_cqe_at_round_trips_through_byte_buffer() raises:
     """Write a 16-byte CQE slot manually + ``decode_cqe_at``
     must reproduce the same fields."""
     var raw = alloc(Layout[UInt8](length=IO_URING_CQE_BYTES)).unsafe_leak()
-    var p = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(raw))
+    var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=Int(raw)
+    )
     # user_data = 0x1122334455667788 (LE).
     var ud = UInt64(0x1122334455667788)
     for k in range(8):
@@ -363,7 +367,9 @@ def test_decode_cqe_at_sign_extends_negative_res() raises:
     """A CQE with res = -125 (ECANCELED) round-trips as -125,
     not 0xFFFFFF83."""
     var raw = alloc(Layout[UInt8](length=IO_URING_CQE_BYTES)).unsafe_leak()
-    var p = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(raw))
+    var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=Int(raw)
+    )
     for i in range(IO_URING_CQE_BYTES):
         p.unsafe_offset(i).unsafe_write(UInt8(0))
     # res = -125 (two's complement 32-bit = 0xFFFFFF83).

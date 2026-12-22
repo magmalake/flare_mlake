@@ -72,8 +72,8 @@ from flare.tls import TlsConfig
 
 # ── Counter block (heap Int64 atomics shared by test and worker) ────────────
 
-comptime _I64P = Pointer[Scalar[DType.int64], MutUntrackedOrigin]
-comptime _Opaque = Pointer[UInt8, MutUntrackedOrigin]
+comptime _I64P = Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin]
+comptime _Opaque = Pointer[UInt8, MutUnsafeUntrackedOrigin]
 
 comptime C_POLLS = 0
 comptime C_REL = 1
@@ -217,8 +217,8 @@ def _wk_new() -> Int:
     return Int(p)
 
 
-def _wk_ptr(wk: Int, id: Int) -> Pointer[Waker, MutUntrackedOrigin]:
-    return Pointer[Waker, MutUntrackedOrigin](
+def _wk_ptr(wk: Int, id: Int) -> Pointer[Waker, MutUnsafeUntrackedOrigin]:
+    return Pointer[Waker, MutUnsafeUntrackedOrigin](
         unsafe_from_address=wk + id * size_of[Waker]()
     )
 
@@ -536,7 +536,7 @@ def _serve_entry[H: Handler & Copyable](arg: _Opaque) -> _Opaque:
     # Copy everything out of the caller's `_Run` before signalling: the
     # caller's stack value may end its lifetime once `_start` returns.
     var run = arg.unsafe_bitcast[_Run[H]]()
-    var srv = Pointer[HttpServer, MutUntrackedOrigin](
+    var srv = Pointer[HttpServer, MutUnsafeUntrackedOrigin](
         unsafe_from_address=run[].srv
     )
     var handler = run[].handler.copy()
@@ -581,7 +581,7 @@ struct _DrainArg(Movable):
 
 def _drain_entry(arg: _Opaque) -> _Opaque:
     var d = arg.unsafe_bitcast[_DrainArg]()
-    var srv = Pointer[HttpServer, MutUntrackedOrigin](
+    var srv = Pointer[HttpServer, MutUnsafeUntrackedOrigin](
         unsafe_from_address=d[].srv
     )
     try:
@@ -1202,8 +1202,8 @@ struct _Mux(Movable):
         self.stray_false = 0
 
 
-def _mux(addr: Int) -> Pointer[_Mux, MutUntrackedOrigin]:
-    return Pointer[_Mux, MutUntrackedOrigin](unsafe_from_address=addr)
+def _mux(addr: Int) -> Pointer[_Mux, MutUnsafeUntrackedOrigin]:
+    return Pointer[_Mux, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
 
 
 struct _MuxGet(Pending):

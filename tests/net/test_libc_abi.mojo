@@ -211,7 +211,7 @@ def test_getaddrinfo_both_declarations() raises:
     assert_equal(Int(rc), 0)
     assert_true(slot[0] != 0)
     _ = external_call["freeaddrinfo", NoneType](
-        Pointer[NoneType, MutUntrackedOrigin](unsafe_from_address=slot[0])
+        Pointer[NoneType, MutUnsafeUntrackedOrigin](unsafe_from_address=slot[0])
     )
     slot[0] = 0
     rc = _dista_getaddrinfo(
@@ -220,7 +220,7 @@ def test_getaddrinfo_both_declarations() raises:
     assert_equal(Int(rc), 0)
     assert_true(slot[0] != 0)
     _ = external_call["freeaddrinfo", NoneType](
-        Pointer[NoneType, MutUntrackedOrigin](unsafe_from_address=slot[0])
+        Pointer[NoneType, MutUnsafeUntrackedOrigin](unsafe_from_address=slot[0])
     )
     assert_equal(hints[0], 0)  # keeps `hints` alive across the calls
 

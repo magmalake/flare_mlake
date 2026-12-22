@@ -60,13 +60,13 @@ comptime _MAX_BURST: Int = (1 << 62) // 1_000_000_000
 
 
 @always_inline
-def _cells(addr: Int) -> Pointer[Int, MutUntrackedOrigin]:
-    return Pointer[Int, MutUntrackedOrigin](unsafe_from_address=addr)
+def _cells(addr: Int) -> Pointer[Int, MutUnsafeUntrackedOrigin]:
+    return Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
 
 
 @always_inline
-def _key_at(e: Int) -> Pointer[UInt8, MutUntrackedOrigin]:
-    return Pointer[UInt8, MutUntrackedOrigin](
+def _key_at(e: Int) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=e + _E_DATA * 8
     )
 
@@ -133,7 +133,7 @@ struct _BucketTable(Copyable):
         """Drop one reference; the last one frees the table."""
         if Atomic[Int64].fetch_add(self._refs(), Int64(-1)) == Int64(1):
             var h = _cells(self._t)
-            var mu = Pointer[UInt8, MutUntrackedOrigin](
+            var mu = Pointer[UInt8, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=h[unsafe_offset=_T_MUTEX]
             )
             _mutex_destroy(mu)
@@ -143,12 +143,12 @@ struct _BucketTable(Copyable):
             h.unsafe_free()
 
     @always_inline
-    def _refs(self) -> Pointer[Scalar[DType.int64], MutUntrackedOrigin]:
+    def _refs(self) -> Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin]:
         return _cells(self._t).unsafe_bitcast[Scalar[DType.int64]]()
 
     @always_inline
-    def _mutex(self) -> Pointer[UInt8, MutUntrackedOrigin]:
-        return Pointer[UInt8, MutUntrackedOrigin](
+    def _mutex(self) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
+        return Pointer[UInt8, MutUnsafeUntrackedOrigin](
             unsafe_from_address=_cells(self._t)[unsafe_offset=_T_MUTEX]
         )
 
@@ -158,7 +158,7 @@ struct _BucketTable(Copyable):
         _mutex_unlock(self._mutex())
         return n
 
-    def _chain_head(self, hash: Int) -> Pointer[Int, MutUntrackedOrigin]:
+    def _chain_head(self, hash: Int) -> Pointer[Int, MutUnsafeUntrackedOrigin]:
         var h = _cells(self._t)
         return _cells(h[unsafe_offset=_T_BUCKETS]).unsafe_offset(
             hash & (h[unsafe_offset=_T_NBUCKETS] - 1)

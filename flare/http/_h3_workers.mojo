@@ -43,14 +43,14 @@ def new_h3_control() -> Int:
 
 def free_h3_control(addr: Int):
     if addr != 0:
-        Pointer[UInt8, MutUntrackedOrigin](
+        Pointer[UInt8, MutUnsafeUntrackedOrigin](
             unsafe_from_address=addr
         ).unsafe_free()
 
 
-def _cell(addr: Int, i: Int) -> Pointer[Int64, MutUntrackedOrigin]:
+def _cell(addr: Int, i: Int) -> Pointer[Int64, MutUnsafeUntrackedOrigin]:
     return (
-        Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr)
+        Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
         .unsafe_bitcast[Int64]()
         .unsafe_offset(i)
     )
@@ -409,7 +409,7 @@ def serve_h3[
             ctxs.append(Int(ctx))
         _ = first.attach_reuseport_cbpf()
         for i in range(len(ctxs)):
-            var ctx = Pointer[UInt8, MutUntrackedOrigin](
+            var ctx = Pointer[UInt8, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=ctxs[i]
             )
             threads.unsafe_offset(started).unsafe_write(
@@ -428,7 +428,7 @@ def serve_h3[
         threads.unsafe_offset(i).unsafe_deinit_pointee()
     threads.unsafe_bitcast[UInt8]().unsafe_free()
     for i in range(len(ctxs)):
-        var ctx = Pointer[UInt8, MutUntrackedOrigin](
+        var ctx = Pointer[UInt8, MutUnsafeUntrackedOrigin](
             unsafe_from_address=ctxs[i]
         ).unsafe_bitcast[_WorkerCtx[H]]()
         ctx[].listener.close()

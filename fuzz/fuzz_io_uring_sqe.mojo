@@ -196,7 +196,9 @@ def _fuzz_cqe_decode(data: List[UInt8]) raises:
     if len(data) < IO_URING_CQE_BYTES:
         return
     var raw = unsafe_alloc[UInt8](IO_URING_CQE_BYTES)
-    var p = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(raw))
+    var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=Int(raw)
+    )
     for i in range(IO_URING_CQE_BYTES):
         p.unsafe_offset(i).unsafe_write(data[i])
     var cqe = decode_cqe_at(p)

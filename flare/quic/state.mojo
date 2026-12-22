@@ -474,16 +474,16 @@ struct _ConnFrameHandler(FrameHandler):
     var now_us: UInt64
 
     @always_inline
-    def _conn(self) -> Pointer[Connection, MutUntrackedOrigin]:
-        return Pointer[Connection, MutUntrackedOrigin](
+    def _conn(self) -> Pointer[Connection, MutUnsafeUntrackedOrigin]:
+        return Pointer[Connection, MutUnsafeUntrackedOrigin](
             unsafe_from_address=self.conn_addr
         )
 
     @always_inline
     def _events(
         self,
-    ) -> Pointer[ConnectionEvents, MutUntrackedOrigin]:
-        return Pointer[ConnectionEvents, MutUntrackedOrigin](
+    ) -> Pointer[ConnectionEvents, MutUnsafeUntrackedOrigin]:
+        return Pointer[ConnectionEvents, MutUnsafeUntrackedOrigin](
             unsafe_from_address=self.events_addr
         )
 

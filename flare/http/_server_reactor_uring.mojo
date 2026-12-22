@@ -245,7 +245,7 @@ def _alloc_recv_buffer_pool() raises -> Int:
 def _free_recv_buffer_pool(addr: Int):
     if addr == 0:
         return
-    var p = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr)
+    var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
     p.unsafe_free()
 
 
@@ -300,7 +300,7 @@ def _drive_handler_with_submit_send[
     bytes: Span[UInt8, _],
     config: ServerConfig,
     ref handler: H,
-    ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+    ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
     mut ureactor: UringReactor,
 ) raises -> Bool:
     var step_done: Bool
@@ -351,7 +351,7 @@ def _on_send_cqe_complete[
     res: Int,
     config: ServerConfig,
     ref handler: H,
-    ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+    ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
     mut ureactor: UringReactor,
 ) raises -> Bool:
     """Handle a ``URING_OP_SEND`` CQE that sent ``res`` bytes (or failed with ``-errno``): send the rest of the response if the kernel took
@@ -402,7 +402,7 @@ def _drive_handler_after_buf_recv[
     bytes: Span[UInt8, _],
     config: ServerConfig,
     ref handler: H,
-    ch_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+    ch_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
     mut ureactor: UringReactor,
 ) raises -> Bool:
     """Sync-send variant of ``_drive_handler_with_submit_send``: the response is written with ``send(2)`` straight away, and whatever the
@@ -613,7 +613,7 @@ def run_uring_bufring_reactor_loop_shared[
                 continue
 
             var n = Int(comp.res)
-            var pool_ptr = Pointer[UInt8, MutUntrackedOrigin](
+            var pool_ptr = Pointer[UInt8, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=pool_addr
             )
             var buf = pool_ptr.unsafe_offset((bid * _URING_BR_BUF_SIZE))

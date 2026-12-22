@@ -121,13 +121,13 @@ def _big_response(req: Request) raises -> Response:
     return resp^
 
 
-def _null_ptr() -> Pointer[UInt8, MutUntrackedOrigin]:
-    return Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=1)
+def _null_ptr() -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=1)
 
 
 def _serve_big_thread(
-    arg: Pointer[UInt8, MutUntrackedOrigin]
-) -> Pointer[UInt8, MutUntrackedOrigin]:
+    arg: Pointer[UInt8, MutUnsafeUntrackedOrigin]
+) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     var srv = arg.unsafe_bitcast[HttpServer]()
     try:
         srv[].serve(_big_response)
@@ -146,8 +146,8 @@ struct _SlowReader(Movable):
 
 
 def _slow_read_thread(
-    arg: Pointer[UInt8, MutUntrackedOrigin]
-) -> Pointer[UInt8, MutUntrackedOrigin]:
+    arg: Pointer[UInt8, MutUnsafeUntrackedOrigin]
+) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     var r = arg.unsafe_bitcast[_SlowReader]()
     var buf = List[UInt8](length=65536, fill=UInt8(0))
     while True:
@@ -171,7 +171,7 @@ def test_drain_lets_an_in_flight_response_finish() raises:
     var addr = srv.local_addr()
     var srv_addr = Int(Pointer[HttpServer, _](to=srv))
     var th = ThreadHandle.spawn_os[_serve_big_thread](
-        Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=srv_addr)
+        Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=srv_addr)
     )
     var conn = TcpStream.connect(addr)
     var req = String("GET /big HTTP/1.1\r\nHost: x\r\n\r\n")
@@ -180,7 +180,7 @@ def test_drain_lets_an_in_flight_response_finish() raises:
     var rd = _SlowReader(conn^)
     var rd_addr = Int(Pointer[_SlowReader, _](to=rd))
     var rt = ThreadHandle.spawn_os[_slow_read_thread](
-        Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=rd_addr)
+        Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=rd_addr)
     )
     # Drain only once the response is in flight, then a little into it.
     for _ in range(250):

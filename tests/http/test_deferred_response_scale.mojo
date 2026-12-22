@@ -44,8 +44,8 @@ from flare.utils import exit, fork
 comptime N = 10_000
 comptime _NOFILE = 65_536
 
-comptime _I64P = Pointer[Scalar[DType.int64], MutUntrackedOrigin]
-comptime _Opaque = Pointer[UInt8, MutUntrackedOrigin]
+comptime _I64P = Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin]
+comptime _Opaque = Pointer[UInt8, MutUnsafeUntrackedOrigin]
 
 comptime C_POLLS = 0
 comptime C_REL = 1
@@ -237,7 +237,7 @@ def _null() -> _Opaque:
 
 def _serve_entry(arg: _Opaque) -> _Opaque:
     var run = arg.unsafe_bitcast[_Run]()
-    var srv = Pointer[HttpServer, MutUntrackedOrigin](
+    var srv = Pointer[HttpServer, MutUnsafeUntrackedOrigin](
         unsafe_from_address=run[].srv
     )
     # Copy out of the caller's `_Run` before signalling (see the wait below).

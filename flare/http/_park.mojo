@@ -155,7 +155,7 @@ struct ParkTable(Movable):
         self._stats_pending = 0
 
     @always_inline
-    def _l(self) -> Pointer[ParkLedger, MutUntrackedOrigin]:
+    def _l(self) -> Pointer[ParkLedger, MutUnsafeUntrackedOrigin]:
         return Pool[ParkLedger].get_ptr(self.ledger)
 
     @always_inline
@@ -648,7 +648,7 @@ def park_table_new(
 
 
 @always_inline
-def park_table(addr: Int) -> Pointer[ParkTable, MutUntrackedOrigin]:
+def park_table(addr: Int) -> Pointer[ParkTable, MutUnsafeUntrackedOrigin]:
     return Pool[ParkTable].get_ptr(addr)
 
 

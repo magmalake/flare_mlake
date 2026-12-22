@@ -443,7 +443,7 @@ def _sigpipe_handler_word() raises -> Int:
     var buf = stack_allocation[256, UInt8]()
     for i in range(256):
         buf.unsafe_offset(i).unsafe_write(UInt8(0))
-    var none: Optional[Pointer[UInt8, MutUntrackedOrigin]] = None
+    var none: Optional[Pointer[UInt8, MutUnsafeUntrackedOrigin]] = None
     if external_call["sigaction", c_int](c_int(13), none, buf) != c_int(0):
         raise Error("sigaction failed")
     return Int(buf.unsafe_bitcast[Int64]()[])

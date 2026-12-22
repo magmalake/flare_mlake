@@ -20,7 +20,7 @@ from ._asyncrt import (
 )
 
 
-comptime _OpaquePtr = Pointer[UInt8, MutUntrackedOrigin]
+comptime _OpaquePtr = Pointer[UInt8, MutUnsafeUntrackedOrigin]
 comptime _NullableOpaquePtr = Optional[_OpaquePtr]
 
 comptime _KIND_OS: UInt8 = 0
@@ -67,7 +67,7 @@ struct ThreadHandle(Movable):
         """Spawn a dedicated OS thread (pthread) that runs ``start(arg)``."""
         var tid = UInt64(0)
         var tid_addr = Int(Pointer[UInt64, _](to=tid))
-        var tid_ptr = Pointer[UInt64, MutUntrackedOrigin](
+        var tid_ptr = Pointer[UInt64, MutUnsafeUntrackedOrigin](
             unsafe_from_address=tid_addr
         )
 
@@ -79,7 +79,7 @@ struct ThreadHandle(Movable):
         var rc = external_call[
             "pthread_create",
             c_int,
-            Pointer[UInt64, MutUntrackedOrigin],  # thread*
+            Pointer[UInt64, MutUnsafeUntrackedOrigin],  # thread*
             Int,  # attr*
             def(_OpaquePtr) thin -> _OpaquePtr,  # start routine
             _OpaquePtr,  # arg

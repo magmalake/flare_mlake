@@ -16,7 +16,7 @@ def pending_drop(addr: Int, reason: Int):
     """
     if addr == 0:
         return
-    Pointer[_PendingHead, MutUntrackedOrigin](
+    Pointer[_PendingHead, MutUnsafeUntrackedOrigin](
         unsafe_from_address=addr
     )[].release_fn(addr, reason)
 

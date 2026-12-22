@@ -38,7 +38,7 @@ comptime IORING_OFF_SQES: UInt64 = 0x10000000
 @always_inline
 def libc_mmap(
     length: Int, prot: Int, flags: Int, fd: Int, offset: UInt64
-) -> Pointer[UInt8, MutUntrackedOrigin]:
+) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     """Wrap ``mmap(2)`` via libc's ``mmap`` symbol."""
     debug_assert[assert_mode="safe"](
         length > 0, "libc_mmap: length must be positive; got ", length
@@ -52,11 +52,13 @@ def libc_mmap(
     var rc = external_call["mmap", Int](
         0, Int(length), Int(prot), Int(flags), Int(fd), Int64(Int(offset))
     )
-    return Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=rc)
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=rc)
 
 
 @always_inline
-def libc_munmap(addr: Pointer[UInt8, MutUntrackedOrigin], length: Int) -> Int:
+def libc_munmap(
+    addr: Pointer[UInt8, MutUnsafeUntrackedOrigin], length: Int
+) -> Int:
     """Wrap ``munmap(2)``. Returns 0 on success, ``-errno`` on failure."""
     var rc = external_call["munmap", Int32](Int(addr), Int(length))
     if Int(rc) < 0:
@@ -66,7 +68,7 @@ def libc_munmap(addr: Pointer[UInt8, MutUntrackedOrigin], length: Int) -> Int:
 
 @always_inline
 def _atomic_load_u32_acquire(
-    ptr: Pointer[UInt8, MutUntrackedOrigin],
+    ptr: Pointer[UInt8, MutUnsafeUntrackedOrigin],
 ) -> UInt32:
     """Acquire-load a 32-bit value out of the kernel-shared SQ/CQ ring region.
     """
@@ -79,7 +81,7 @@ def _atomic_load_u32_acquire(
 
 @always_inline
 def _atomic_load_u32_relaxed(
-    ptr: Pointer[UInt8, MutUntrackedOrigin],
+    ptr: Pointer[UInt8, MutUnsafeUntrackedOrigin],
 ) -> UInt32:
     debug_assert[assert_mode="safe"](
         Int(ptr) != 0, "_atomic_load_u32_relaxed: ptr must be non-NULL"
@@ -90,7 +92,7 @@ def _atomic_load_u32_relaxed(
 
 @always_inline
 def _atomic_store_u32_release(
-    ptr: Pointer[UInt8, MutUntrackedOrigin], value: UInt32
+    ptr: Pointer[UInt8, MutUnsafeUntrackedOrigin], value: UInt32
 ) -> None:
     debug_assert[assert_mode="safe"](
         Int(ptr) != 0, "_atomic_store_u32_release: ptr must be non-NULL"
@@ -101,7 +103,7 @@ def _atomic_store_u32_release(
 
 @always_inline
 def _atomic_store_u32_relaxed(
-    ptr: Pointer[UInt8, MutUntrackedOrigin], value: UInt32
+    ptr: Pointer[UInt8, MutUnsafeUntrackedOrigin], value: UInt32
 ) -> None:
     debug_assert[assert_mode="safe"](
         Int(ptr) != 0, "_atomic_store_u32_relaxed: ptr must be non-NULL"
@@ -135,21 +137,21 @@ struct IoUringDriver(Movable):
     """
 
     var _ring: IoUringRing
-    var _sq_ring_ptr: Pointer[UInt8, MutUntrackedOrigin]
+    var _sq_ring_ptr: Pointer[UInt8, MutUnsafeUntrackedOrigin]
     var _sq_ring_len: Int
-    var _cq_ring_ptr: Pointer[UInt8, MutUntrackedOrigin]
+    var _cq_ring_ptr: Pointer[UInt8, MutUnsafeUntrackedOrigin]
     var _cq_ring_len: Int
-    var _sqes_ptr: Pointer[UInt8, MutUntrackedOrigin]
+    var _sqes_ptr: Pointer[UInt8, MutUnsafeUntrackedOrigin]
     var _sqes_len: Int
 
-    var _sq_head_ptr: Pointer[UInt8, MutUntrackedOrigin]
-    var _sq_tail_ptr: Pointer[UInt8, MutUntrackedOrigin]
-    var _sq_array_ptr: Pointer[UInt8, MutUntrackedOrigin]
+    var _sq_head_ptr: Pointer[UInt8, MutUnsafeUntrackedOrigin]
+    var _sq_tail_ptr: Pointer[UInt8, MutUnsafeUntrackedOrigin]
+    var _sq_array_ptr: Pointer[UInt8, MutUnsafeUntrackedOrigin]
     var _sq_ring_mask: UInt32
 
-    var _cq_head_ptr: Pointer[UInt8, MutUntrackedOrigin]
-    var _cq_tail_ptr: Pointer[UInt8, MutUntrackedOrigin]
-    var _cq_cqes_ptr: Pointer[UInt8, MutUntrackedOrigin]
+    var _cq_head_ptr: Pointer[UInt8, MutUnsafeUntrackedOrigin]
+    var _cq_tail_ptr: Pointer[UInt8, MutUnsafeUntrackedOrigin]
+    var _cq_cqes_ptr: Pointer[UInt8, MutUnsafeUntrackedOrigin]
     var _cq_ring_mask: UInt32
 
     var _sq_local_tail: UInt32
@@ -287,7 +289,7 @@ struct IoUringDriver(Movable):
         """Return the CQ ring index mask (``cq_entries - 1``)."""
         return self._cq_ring_mask
 
-    def next_sqe(self) -> Optional[Pointer[UInt8, MutUntrackedOrigin]]:
+    def next_sqe(self) -> Optional[Pointer[UInt8, MutUnsafeUntrackedOrigin]]:
         """Return a writable 64-byte pointer to the next free SQE slot."""
         # SQ-full check: cached_tail - kernel_head must be < sq_entries.
         var k_head = _atomic_load_u32_acquire(self._sq_head_ptr)

@@ -20,15 +20,15 @@ comptime POOL_WANT_WRITE = -2
 
 
 @always_inline
-def pool_cells(addr: Int) -> Pointer[Int, MutUntrackedOrigin]:
-    return Pointer[Int, MutUntrackedOrigin](unsafe_from_address=addr)
+def pool_cells(addr: Int) -> Pointer[Int, MutUnsafeUntrackedOrigin]:
+    return Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
 
 
 @always_inline
 def pool_atomic(
     addr: Int, i: Int
-) -> Pointer[Scalar[DType.int64], MutUntrackedOrigin]:
-    return Pointer[Scalar[DType.int64], MutUntrackedOrigin](
+) -> Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin]:
+    return Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin](
         unsafe_from_address=addr + 8 * i
     )
 
@@ -63,14 +63,16 @@ def pool_blob(shared: Int, pair: Int, text: Span[UInt8, _]):
     pool_cells(shared)[unsafe_offset=pair + 1] = n
 
 
-def pool_text(shared: Int, pair: Int) -> Span[UInt8, MutUntrackedOrigin]:
+def pool_text(shared: Int, pair: Int) -> Span[UInt8, MutUnsafeUntrackedOrigin]:
     var c = pool_cells(shared)
     var addr = c[unsafe_offset=pair]
     var length = c[unsafe_offset=pair + 1]
     if addr == 0 or length == 0:
-        return Span[UInt8, MutUntrackedOrigin]()
-    return Span[UInt8, MutUntrackedOrigin](
-        unsafe_ptr=Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr),
+        return Span[UInt8, MutUnsafeUntrackedOrigin]()
+    return Span[UInt8, MutUnsafeUntrackedOrigin](
+        unsafe_ptr=Pointer[UInt8, MutUnsafeUntrackedOrigin](
+            unsafe_from_address=addr
+        ),
         length=length,
     )
 
@@ -84,7 +86,7 @@ def pool_free_blob(shared: Int, pair: Int):
     var addr = c[unsafe_offset=pair]
     if addr == 0:
         return
-    var p = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr)
+    var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
     for i in range(c[unsafe_offset=pair + 1]):
         p[unsafe_offset=i] = 0
     p.unsafe_free()

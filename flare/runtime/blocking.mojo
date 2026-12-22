@@ -44,9 +44,11 @@ def _pool_reset():
 
 
 @always_inline
-def _pool_sem_open(name: String) -> Pointer[UInt8, MutUntrackedOrigin]:
+def _pool_sem_open(name: String) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
     comptime if CompilationTarget.is_macos():
-        return external_call["sem_open", Pointer[UInt8, MutUntrackedOrigin]](
+        return external_call[
+            "sem_open", Pointer[UInt8, MutUnsafeUntrackedOrigin]
+        ](
             name.unsafe_ptr(),
             _o_creat(),
             0,
@@ -59,13 +61,13 @@ def _pool_sem_open(name: String) -> Pointer[UInt8, MutUntrackedOrigin]:
             Int(MAX_POOL_SIZE),
         )
     else:
-        return external_call["sem_open", Pointer[UInt8, MutUntrackedOrigin]](
-            name.unsafe_ptr(), _o_creat(), _SEM_MODE, Int32(MAX_POOL_SIZE)
-        )
+        return external_call[
+            "sem_open", Pointer[UInt8, MutUnsafeUntrackedOrigin]
+        ](name.unsafe_ptr(), _o_creat(), _SEM_MODE, Int32(MAX_POOL_SIZE))
 
 
 @always_inline
-def _sem_open_failed(sem: Pointer[UInt8, MutUntrackedOrigin]) -> Bool:
+def _sem_open_failed(sem: Pointer[UInt8, MutUnsafeUntrackedOrigin]) -> Bool:
     var addr = Int(sem)
     return addr == -1 or addr == 0
 
@@ -112,23 +114,25 @@ struct _Task[T: Deinitable & Movable](Movable):
 
 def _block_thunk[
     T: Deinitable & Movable
-](arg: Pointer[UInt8, MutUntrackedOrigin]) -> Pointer[
-    UInt8, MutUntrackedOrigin
+](arg: Pointer[UInt8, MutUnsafeUntrackedOrigin]) -> Pointer[
+    UInt8, MutUnsafeUntrackedOrigin
 ]:
-    var raw = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(arg))
+    var raw = Pointer[UInt8, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=Int(arg)
+    )
     var task_ptr = raw.unsafe_bitcast[_Task[T]]()
     var task = task_ptr.unsafe_take_pointee()
 
-    var result_ptr = Pointer[UInt8, MutUntrackedOrigin](
+    var result_ptr = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=task.result_addr
     ).unsafe_bitcast[T]()
-    var err_buf = Pointer[UInt8, MutUntrackedOrigin](
+    var err_buf = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=task.err_buf_addr
     )
-    var err_len_ptr = Pointer[UInt8, MutUntrackedOrigin](
+    var err_len_ptr = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=task.err_len_addr
     ).unsafe_bitcast[Int]()
-    var success_ptr = Pointer[UInt8, MutUntrackedOrigin](
+    var success_ptr = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=task.success_addr
     )
 
@@ -203,7 +207,7 @@ def block_in_pool[
 
     # Joining is the right primitive here: the user-visible API
     # is synchronous, so the submitter needs to wait until the worker
-    var task_opaque = Pointer[UInt8, MutUntrackedOrigin](
+    var task_opaque = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=Int(task_ptr)
     )
     try:

@@ -18,7 +18,7 @@ def store_stop_flag(addr: Int, value: Bool):
     """Release-store ``value`` into the heap stop-flag byte at ``addr``."""
     if addr == 0:
         return
-    var p = Pointer[UInt8, MutUntrackedOrigin](
+    var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=addr
     ).unsafe_bitcast[Scalar[DType.uint8]]()
     Atomic[UInt8].store[ordering=Ordering.release](
@@ -31,7 +31,7 @@ def load_stop_flag(addr: Int) -> Bool:
     """Acquire-load the heap stop-flag byte at ``addr``."""
     if addr == 0:
         return False
-    var p = Pointer[UInt8, MutUntrackedOrigin](
+    var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=addr
     ).unsafe_bitcast[Scalar[DType.uint8]]()
     return Atomic[UInt8].load[ordering=Ordering.acquire](p) != UInt8(0)
@@ -54,7 +54,7 @@ def store_worker_stat(base_addr: Int, slot: Int, value: Int):
     """Release-store ``value`` into ``slot`` of the worker stats cell."""
     if base_addr == 0:
         return
-    var p = Pointer[Int, MutUntrackedOrigin](
+    var p = Pointer[Int, MutUnsafeUntrackedOrigin](
         unsafe_from_address=base_addr + slot * 8
     ).unsafe_bitcast[Scalar[DType.int64]]()
     Atomic[Int64].store[ordering=Ordering.release](p, Int64(value))
@@ -65,7 +65,7 @@ def load_worker_stat(base_addr: Int, slot: Int) -> Int:
     """Acquire-load ``slot`` of the worker stats cell (0 when disabled)."""
     if base_addr == 0:
         return 0
-    var p = Pointer[Int, MutUntrackedOrigin](
+    var p = Pointer[Int, MutUnsafeUntrackedOrigin](
         unsafe_from_address=base_addr + slot * 8
     ).unsafe_bitcast[Scalar[DType.int64]]()
     return Int(Atomic[Int64].load[ordering=Ordering.acquire](p))

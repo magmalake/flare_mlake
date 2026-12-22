@@ -41,7 +41,9 @@ struct Request(Movable):
     var version: String
     var peer: SocketAddr
     var expose_errors: Bool
-    var _params: Optional[Pointer[Dict[String, String], MutUntrackedOrigin]]
+    var _params: Optional[
+        Pointer[Dict[String, String], MutUnsafeUntrackedOrigin]
+    ]
     var _h1_no_connection: Bool
     var _h1_no_upgrade: Bool
 

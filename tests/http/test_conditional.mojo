@@ -93,7 +93,7 @@ struct _Writes(Copyable, Handler):
     var ran_addr: Int
 
     def serve(self, req: Request) raises -> Response:
-        var p = Pointer[Int, MutUntrackedOrigin](
+        var p = Pointer[Int, MutUnsafeUntrackedOrigin](
             unsafe_from_address=self.ran_addr
         )
         p[unsafe_offset=0] = p[unsafe_offset=0] + 1

@@ -722,7 +722,7 @@ struct Http2ConnHandle(Movable):
         for entry in self.stream_cells.items():
             var addr = entry.value
             if addr != 0:
-                var p = Pointer[Int, MutUntrackedOrigin](
+                var p = Pointer[Int, MutUnsafeUntrackedOrigin](
                     unsafe_from_address=addr
                 )
                 p.unsafe_deinit_pointee()
@@ -750,7 +750,9 @@ struct Http2ConnHandle(Movable):
             return
         var addr = self.stream_cells.pop(sid)
         if addr != 0:
-            var p = Pointer[Int, MutUntrackedOrigin](unsafe_from_address=addr)
+            var p = Pointer[Int, MutUnsafeUntrackedOrigin](
+                unsafe_from_address=addr
+            )
             p.unsafe_deinit_pointee()
             p.unsafe_free()
 
@@ -759,7 +761,7 @@ struct Http2ConnHandle(Movable):
         for entry in self.stream_cells.items():
             var addr = entry.value
             if addr != 0:
-                var p = Pointer[Int, MutUntrackedOrigin](
+                var p = Pointer[Int, MutUnsafeUntrackedOrigin](
                     unsafe_from_address=addr
                 )
                 p[] = reason
@@ -769,7 +771,9 @@ struct Http2ConnHandle(Movable):
             _ = self._alloc_stream_cell(sid)
         var addr = self.stream_cells[sid]
         if addr != 0:
-            var p = Pointer[Int, MutUntrackedOrigin](unsafe_from_address=addr)
+            var p = Pointer[Int, MutUnsafeUntrackedOrigin](
+                unsafe_from_address=addr
+            )
             p[] = reason
 
     def _stream_cell_cancelled(imm self, sid: Int) raises -> Bool:
@@ -780,7 +784,7 @@ struct Http2ConnHandle(Movable):
         var addr = self.stream_cells[sid]
         if addr == 0:
             return False
-        var p = Pointer[Int, MutUntrackedOrigin](unsafe_from_address=addr)
+        var p = Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
         return p[] != CancelReason.NONE
 
     def on_readable_cancel[
@@ -974,12 +978,12 @@ def _h2_conn_free_addr(addr: Int):
 
 def _h2_conn_ptr_from_int(
     addr: Int,
-) -> Pointer[Http2ConnHandle, MutUntrackedOrigin]:
+) -> Pointer[Http2ConnHandle, MutUnsafeUntrackedOrigin]:
     debug_assert[assert_mode="safe"](
         addr != 0,
         "_h2_conn_ptr_from_int: cannot reconstruct from null addr",
     )
-    return Pointer[UInt8, MutUntrackedOrigin](
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=addr
     ).unsafe_bitcast[Http2ConnHandle]()
 
@@ -1150,11 +1154,11 @@ def _pending_conn_free_addr(addr: Int):
 
 def _pending_conn_ptr_from_int(
     addr: Int,
-) -> Pointer[PendingConnHandle, MutUntrackedOrigin]:
+) -> Pointer[PendingConnHandle, MutUnsafeUntrackedOrigin]:
     debug_assert[assert_mode="safe"](
         addr != 0,
         "_pending_conn_ptr_from_int: cannot reconstruct from null addr",
     )
-    return Pointer[UInt8, MutUntrackedOrigin](
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=addr
     ).unsafe_bitcast[PendingConnHandle]()

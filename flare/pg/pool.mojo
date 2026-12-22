@@ -735,7 +735,7 @@ struct _SubPool(Movable):
 
 
 @always_inline
-def _sub(addr: Int) -> Pointer[_SubPool, MutUntrackedOrigin]:
+def _sub(addr: Int) -> Pointer[_SubPool, MutUnsafeUntrackedOrigin]:
     return Pool[_SubPool].get_ptr(addr)
 
 

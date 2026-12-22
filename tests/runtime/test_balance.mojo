@@ -49,7 +49,9 @@ def _stats_cell(group: Int, idx: Int) -> Int:
 
 
 def _free_cell(addr: Int):
-    Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_free()
+    Pointer[UInt8, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=addr
+    ).unsafe_free()
 
 
 def test_default_balancer_is_disabled() raises:

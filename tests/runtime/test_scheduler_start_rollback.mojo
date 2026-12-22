@@ -34,8 +34,8 @@ from flare.runtime.scheduler import load_stop_flag
 comptime MAX_BLOCKERS = 20000
 
 
-def _p(addr: Int) -> Pointer[Int64, MutUntrackedOrigin]:
-    return Pointer[Int64, MutUntrackedOrigin](
+def _p(addr: Int) -> Pointer[Int64, MutUnsafeUntrackedOrigin]:
+    return Pointer[Int64, MutUnsafeUntrackedOrigin](
         unsafe_from_address=addr
     ).unsafe_bitcast[Scalar[DType.int64]]()
 

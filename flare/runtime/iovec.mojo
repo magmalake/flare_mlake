@@ -16,7 +16,7 @@ comptime _IOVEC_BYTES: Int = 16
 struct IoVecBuf(Movable):
     """A heap-allocated ``struct iovec[n]`` array."""
 
-    var _buf: Pointer[UInt8, MutUntrackedOrigin]
+    var _buf: Pointer[UInt8, MutUnsafeUntrackedOrigin]
     var _n: Int
 
     def __init__(out self, n: Int):
@@ -28,7 +28,7 @@ struct IoVecBuf(Movable):
         var raw = alloc(Layout[UInt8](length=bytes)).unsafe_leak()
         for i in range(bytes):
             (raw.unsafe_offset(i)).unsafe_write(UInt8(0))
-        self._buf = Pointer[UInt8, MutUntrackedOrigin](
+        self._buf = Pointer[UInt8, MutUnsafeUntrackedOrigin](
             unsafe_from_address=Int(raw)
         )
         self._n = n
@@ -44,7 +44,7 @@ struct IoVecBuf(Movable):
         """Return the byte size of an iovec array of ``n`` cells."""
         return n * _IOVEC_BYTES
 
-    def base(self) -> Pointer[UInt8, MutUntrackedOrigin]:
+    def base(self) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
         """Return the buffer's base pointer (suitable as the ``iov`` arg to ``writev_buf``).
         """
         return self._buf

@@ -856,26 +856,26 @@ comptime DEFAULT_MAX_OFFLOADED_WS: Int = 4096
 
 
 def _offload_cell_init() -> (
-    Optional[Pointer[NoneType, UntrackedOrigin[mut=True]]]
+    Optional[Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]]]
 ):
     var raw = alloc(Layout[Int64](length=1)).unsafe_leak()
     raw.unsafe_write(Int64(0))
-    return Pointer[NoneType, UntrackedOrigin[mut=True]](
+    return Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]](
         unsafe_from_address=Int(raw)
     )
 
 
 def _offload_cell_keep(
-    p: Optional[Pointer[NoneType, UntrackedOrigin[mut=True]]]
+    p: Optional[Pointer[NoneType, UnsafeUntrackedOrigin[mut=True]]]
 ):
     pass
 
 
-def _offload_slot() -> Pointer[Scalar[DType.int64], MutUntrackedOrigin]:
+def _offload_slot() -> Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin]:
     var p = _get_global[
         "flare_ws_offloaded", _offload_cell_init, _offload_cell_keep
     ]()
-    return Pointer[Scalar[DType.int64], MutUntrackedOrigin](
+    return Pointer[Scalar[DType.int64], MutUnsafeUntrackedOrigin](
         unsafe_from_address=Int(p.value())
     )
 
@@ -906,7 +906,9 @@ def _ws_offload_entry(arg: _OpaquePtr) -> _OpaquePtr:
         ctx_addr != 0,
         "_ws_offload_entry: ctx pointer must be non-NULL",
     )
-    var raw = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ctx_addr)
+    var raw = Pointer[UInt8, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=ctx_addr
+    )
     var ctx_ptr = raw.unsafe_bitcast[_WsOffloadCtx]()
     var ctx = ctx_ptr.unsafe_take_pointee()
     ctx_ptr.unsafe_free()
@@ -930,7 +932,7 @@ def _spawn_ws_offload(
         "_spawn_ws_offload: unsafe_alloc[_WsOffloadCtx] returned NULL",
     )
     ctx_ptr.unsafe_write(_WsOffloadCtx(conn^, handler))
-    var arg = Pointer[UInt8, MutUntrackedOrigin](
+    var arg = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=Int(ctx_ptr)
     )
     var th: ThreadHandle
@@ -958,7 +960,9 @@ def _ws_worker_entry(arg: _OpaquePtr) -> _OpaquePtr:
         ctx_addr != 0,
         "_ws_worker_entry: ctx pointer must be non-NULL",
     )
-    var raw = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ctx_addr)
+    var raw = Pointer[UInt8, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=ctx_addr
+    )
     var ctx_ptr = raw.unsafe_bitcast[_WsWorkerCtx]()
     try:
         while True:
@@ -1009,7 +1013,9 @@ def _ws_serve_multicore(
         var addr_int = Int(arg)
         ctx_addrs.append(addr_int)
         var th = ThreadHandle.spawn_os[_ws_worker_entry](
-            Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr_int)
+            Pointer[UInt8, MutUnsafeUntrackedOrigin](
+                unsafe_from_address=addr_int
+            )
         )
         (threads_ptr.unsafe_offset(i)).unsafe_write(th^)
     for i in range(num_workers):
@@ -1021,7 +1027,7 @@ def _ws_serve_multicore(
             "_ws_serve_multicore: ctx_addrs[i] is null on free; i=",
             i,
         )
-        var raw = Pointer[UInt8, MutUntrackedOrigin](
+        var raw = Pointer[UInt8, MutUnsafeUntrackedOrigin](
             unsafe_from_address=ctx_addrs[i]
         )
         raw.unsafe_bitcast[_WsWorkerCtx]().unsafe_deinit_pointee()

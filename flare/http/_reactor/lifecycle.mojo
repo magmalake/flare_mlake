@@ -116,8 +116,8 @@ def _conn_free_addr(addr: Int):
 
 def _conn_ptr_from_int(
     addr: Int,
-) -> Pointer[ConnHandle, MutUntrackedOrigin]:
-    return Pointer[UInt8, MutUntrackedOrigin](
+) -> Pointer[ConnHandle, MutUnsafeUntrackedOrigin]:
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=addr
     ).unsafe_bitcast[ConnHandle]()
 
@@ -128,7 +128,7 @@ def _apply_step(
     mut reactor: Reactor,
     mut wheel: TimerWheel,
     mut timers: FdMap[UInt64],
-    conn_ptr: Pointer[ConnHandle, MutUntrackedOrigin],
+    conn_ptr: Pointer[ConnHandle, MutUnsafeUntrackedOrigin],
 ) raises:
     var interest: Int = 0
     if step.want_read:
