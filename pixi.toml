@@ -63,7 +63,7 @@ json_mlake       = { git = "https://github.com/magmalake/json_mlake.git", rev = 
 # flare's threading is an adapter over threads.mojo (flare/runtime/_thread.mojo)
 # rather than its own pthread binding, so `threads` has to be importable to
 # compile flare at all. Pinned at threads' port to the same Mojo release.
-threads-mojo     = { git = "https://github.com/magmalake/threads.mojo.git", rev = "02bb42d867bdba0ce047d06dd854eb5f9c04add2" }
+threads-mojo     = { git = "https://github.com/magmalake/threads.mojo.git", rev = "d75b7b6b69eea084b1b86239c704f93cc6d13a13" }
 
 # g++ is a BUILD-time dep on Linux: the activation scripts
 # (flare/tls/ffi/build.sh, flare/http/ffi/build.sh) invoke g++ to compile

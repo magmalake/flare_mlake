@@ -52,7 +52,7 @@ source:
     rev: f9414da0aaa3bc060e1c951779b84d63150058c9
     target_directory: _deps/json_mlake
   - git: https://github.com/magmalake/threads.mojo.git
-    rev: 02bb42d867bdba0ce047d06dd854eb5f9c04add2
+    rev: d75b7b6b69eea084b1b86239c704f93cc6d13a13
     target_directory: _deps/threads
 
 build:
