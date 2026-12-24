@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-12-24
+
 ### Changed
 
 - The package build no longer prints the compiler's warnings, about 150 style
