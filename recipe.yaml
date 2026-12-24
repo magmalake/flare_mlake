@@ -31,7 +31,7 @@ context:
   name: flare_mlake
   # Must equal shelf.toml and pixi.toml; .github/check-versions.py fails CI
   # otherwise (`shelf release` bumps only those two).
-  version: "0.16.1"
+  version: "0.16.2"
 
 package:
   name: ${{ name }}
@@ -52,7 +52,7 @@ source:
     rev: f9414da0aaa3bc060e1c951779b84d63150058c9
     target_directory: _deps/json_mlake
   - git: https://github.com/magmalake/threads.mojo.git
-    rev: 38cbba69da4b22de0996c0bb8acd527a1d74d361
+    rev: d75b7b6b69eea084b1b86239c704f93cc6d13a13
     target_directory: _deps/threads
 
 build:

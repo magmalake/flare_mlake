@@ -3,12 +3,12 @@ authors = ["ehsanmok <ehsanmok@users.noreply.github.com>"]
 channels = ["https://conda.modular.com/max", "conda-forge"]
 name = "flare"
 platforms = ["osx-arm64", "linux-aarch64", "linux-64"]
-version = "0.16.1"
+version = "0.16.2"
 preview = ["pixi-build"]
 
 [package]
 name = "flare_mlake"
-version = "0.16.1"
+version = "0.16.2"
 
 [package.build]
 # Lower bound only, deliberately.
@@ -63,7 +63,7 @@ json_mlake       = { git = "https://github.com/magmalake/json_mlake.git", rev = 
 # flare's threading is an adapter over threads.mojo (flare/runtime/_thread.mojo)
 # rather than its own pthread binding, so `threads` has to be importable to
 # compile flare at all. Pinned at threads' port to the same Mojo release.
-threads-mojo     = { git = "https://github.com/magmalake/threads.mojo.git", rev = "38cbba69da4b22de0996c0bb8acd527a1d74d361" }
+threads-mojo     = { git = "https://github.com/magmalake/threads.mojo.git", rev = "d75b7b6b69eea084b1b86239c704f93cc6d13a13" }
 
 # g++ is a BUILD-time dep on Linux: the activation scripts
 # (flare/tls/ffi/build.sh, flare/http/ffi/build.sh) invoke g++ to compile
