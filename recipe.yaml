@@ -8,11 +8,11 @@
 # pins `mojo-compiler` exactly. Every other magmalake tin already does this
 # and moves in lockstep with Mojo releases; flare now moves with them.
 #
-# Precompiling resolves flare's imports, so json and threads have to be
+# Precompiling resolves flare's imports, so json, threads and libc have to be
 # importable at build time. They are pixi source tins on no channel, so they
 # come in as extra git sources at the revisions pinned in pixi.toml and are
 # put on the include path only; they are not installed. Consumers get them
-# from their own json_mlake and threads-mojo packages, as before.
+# from their own json_mlake, threads-mojo and libc packages, as before.
 #
 # What this package does NOT ship: ``libflare_rustls_quic.so``, the
 # rustls cdylib that backs QUIC and therefore HTTP/3 TLS. Building it
@@ -31,7 +31,7 @@ context:
   name: flare_mlake
   # Must equal shelf.toml and pixi.toml; .github/check-versions.py fails CI
   # otherwise (`shelf release` bumps only those two).
-  version: "0.16.4"
+  version: "0.16.5"
 
 package:
   name: ${{ name }}
@@ -49,11 +49,14 @@ source:
   # Keep these at the revisions pixi.toml pins (.github/check-versions.py
   # checks it; `shelf release` repins pixi.toml only).
   - git: https://github.com/magmalake/json_mlake.git
-    rev: f485474fc44df62356b3fa7f0fc8c1acbe63d87c
+    rev: f712c30fab9c692c0426ffde28c51accbb395800
     target_directory: _deps/json_mlake
   - git: https://github.com/magmalake/threads.mojo.git
-    rev: d75b7b6b69eea084b1b86239c704f93cc6d13a13
+    rev: e74bff7fef4929770a0bcc59cb781c7fe65f64aa
     target_directory: _deps/threads
+  - git: https://github.com/magmalake/libc.mojo.git
+    rev: b45deb4b678e0a38c4a07da2bac9bcc454733395
+    target_directory: _deps/libc
 
 build:
   script:
@@ -65,6 +68,7 @@ build:
         -I _deps/json_mlake
         -I _deps/threads/src
         -I _deps/threads/compat
+        -I _deps/libc/src
         -o $PREFIX/lib/mojo/flare.mojoc
     # ── flare: OpenSSL TLS FFI wrapper ───────────────────────────────────
     - $CXX -O2 -std=c++17 -fPIC -DNDEBUG -shared
@@ -135,12 +139,14 @@ requirements:
     # package, so an environment can hold both flare and json without a
     # file conflict — and json security fixes arrive by upgrading json_mlake
     # rather than by rebuilding flare.
-    - json_mlake >=0.6.0,<0.7
+    - json_mlake >=0.6.6,<0.7
     # flare's threading is an adapter over threads.mojo rather than its own
     # pthread binding, so `threads` has to be importable wherever flare is.
     # Having exactly one library bind a given libc symbol is what lets flare
     # be linked alongside the rest of the magmalake stack at all.
-    - threads-mojo >=0.7.0,<0.8
+    - threads-mojo >=0.8.0,<0.9
+    # flare, json and threads call C through these shared declarations.
+    - libc >=0.1.3,<0.2
 
 tests:
   # The package had no test, which is how the missing zlib, brotli and fs

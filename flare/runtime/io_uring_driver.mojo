@@ -1,9 +1,11 @@
 """``io_uring`` SQ/CQ ring driver."""
 
 from std.atomic import Atomic, Ordering
-from std.ffi import external_call, c_int, c_uint, c_size_t, c_long, get_errno
+from std.ffi import c_int, c_uint, c_size_t, c_long, get_errno
 from std.memory import Pointer
 from std.sys.info import CompilationTarget
+
+import libc
 
 from flare.runtime.io_uring import (
     IoUringRing,
@@ -46,13 +48,13 @@ def libc_mmap(
     debug_assert[assert_mode="safe"](
         fd >= -1, "libc_mmap: fd must be >= -1; got ", fd
     )
-    # The signature memory-region (and so every pipeline) declares for
-    # mmap: one program may link both, and two `external_call`s of one
-    # symbol must agree.
-    var rc = external_call["mmap", Int](
-        0, Int(length), Int(prot), Int(flags), Int(fd), Int64(Int(offset))
-    )
-    return Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=rc)
+    return libc.mmap(
+        c_size_t(length),
+        c_int(prot),
+        c_int(flags),
+        c_int(fd),
+        libc.off_t(Int(offset)),
+    ).unsafe_bitcast[UInt8]()
 
 
 @always_inline
@@ -60,7 +62,7 @@ def libc_munmap(
     addr: Pointer[UInt8, MutUnsafeUntrackedOrigin], length: Int
 ) -> Int:
     """Wrap ``munmap(2)``. Returns 0 on success, ``-errno`` on failure."""
-    var rc = external_call["munmap", Int32](Int(addr), Int(length))
+    var rc = libc.munmap(addr, c_size_t(length))
     if Int(rc) < 0:
         return -Int(get_errno().value)
     return Int(rc)

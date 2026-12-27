@@ -2,7 +2,6 @@
 
 from std.collections import Optional
 from std.ffi import (
-    external_call,
     c_int,
     c_size_t,
     OwnedDLHandle,
@@ -10,6 +9,8 @@ from std.ffi import (
 )
 from std.memory import Layout, Pointer, alloc, unsafe_memset_zero
 from std.sys.info import CompilationTarget
+
+import libc
 
 from ._asyncrt import (
     asyncrt_detach,
@@ -66,24 +67,8 @@ struct ThreadHandle(Movable):
     ](arg: _OpaquePtr,) raises -> ThreadHandle:
         """Spawn a dedicated OS thread (pthread) that runs ``start(arg)``."""
         var tid = UInt64(0)
-        var tid_addr = Int(Pointer[UInt64, _](to=tid))
-        var tid_ptr = Pointer[UInt64, MutUnsafeUntrackedOrigin](
-            unsafe_from_address=tid_addr
-        )
-
-        # attr == NULL means default thread attributes (PTHREAD_CREATE_JOINABLE).
-        # An `Int`, as threads.mojo declares it: Mojo allows one signature per
-        # C symbol in a program, and consumers link both.
-        var null_attr = 0
-
-        var rc = external_call[
-            "pthread_create",
-            c_int,
-            Pointer[UInt64, MutUnsafeUntrackedOrigin],  # thread*
-            Int,  # attr*
-            def(_OpaquePtr) thin -> _OpaquePtr,  # start routine
-            _OpaquePtr,  # arg
-        ](tid_ptr, null_attr, start, arg)
+        # Default thread attributes (PTHREAD_CREATE_JOINABLE).
+        var rc = libc.pthread_create(Pointer(to=tid), start, arg)
 
         if rc != c_int(0):
             raise Error("pthread_create failed with rc=" + String(Int(rc)))
@@ -97,13 +82,7 @@ struct ThreadHandle(Movable):
             asyncrt_join(self._thread_id)
             self._thread_id = UInt64(0)
             return
-        var null_retval = 0  # an `Int`: see spawn_os
-        var rc = external_call[
-            "pthread_join",
-            c_int,
-            UInt64,  # thread
-            Int,  # retval** (NULL)
-        ](self._thread_id, null_retval)
+        var rc = libc.pthread_join(self._thread_id)
         if rc != c_int(0):
             raise Error("pthread_join failed with rc=" + String(Int(rc)))
         self._thread_id = UInt64(0)
@@ -116,7 +95,7 @@ struct ThreadHandle(Movable):
             asyncrt_detach(self._thread_id)
             self._thread_id = UInt64(0)
             return
-        var rc = external_call["pthread_detach", c_int, UInt64](self._thread_id)
+        var rc = libc.pthread_detach(self._thread_id)
         if rc != c_int(0):
             raise Error("pthread_detach failed with rc=" + String(Int(rc)))
         self._thread_id = UInt64(0)
@@ -142,13 +121,9 @@ struct ThreadHandle(Movable):
                 cpuset_ptr[unsafe_offset=byte_idx] = cpuset_ptr[
                     unsafe_offset=byte_idx
                 ] | UInt8(1 << bit_idx)
-            var rc = external_call[
-                "pthread_setaffinity_np",
-                c_int,
-                UInt64,
-                c_size_t,
-                _OpaquePtr,  # cpu_set_t *
-            ](self._thread_id, c_size_t(_CPUSET_SIZE), cpuset_ptr)
+            var rc = libc.pthread_setaffinity_np(
+                self._thread_id, c_size_t(_CPUSET_SIZE), cpuset_ptr
+            )
             cpuset_ptr.unsafe_free()
             if rc != c_int(0):
                 raise Error(
@@ -168,9 +143,9 @@ def save_thread_affinity() -> Int:
     comptime if CompilationTarget.is_linux():
         var buf = alloc(Layout[UInt8](length=_CPUSET_BYTES)).unsafe_leak()
         unsafe_memset_zero(buf, _CPUSET_BYTES)
-        var rc = external_call[
-            "pthread_getaffinity_np", c_int, UInt64, c_size_t, _OpaquePtr
-        ](current_thread_id(), c_size_t(_CPUSET_BYTES), buf)
+        var rc = libc.pthread_getaffinity_np(
+            current_thread_id(), c_size_t(_CPUSET_BYTES), buf
+        )
         if rc != c_int(0):
             buf.unsafe_free()
             return 0
@@ -186,9 +161,9 @@ def restore_thread_affinity(saved: Int):
         return
     var buf = _OpaquePtr(unsafe_from_address=saved)
     comptime if CompilationTarget.is_linux():
-        _ = external_call[
-            "pthread_setaffinity_np", c_int, UInt64, c_size_t, _OpaquePtr
-        ](current_thread_id(), c_size_t(_CPUSET_BYTES), buf)
+        _ = libc.pthread_setaffinity_np(
+            current_thread_id(), c_size_t(_CPUSET_BYTES), buf
+        )
     buf.unsafe_free()
 
 
@@ -198,9 +173,7 @@ def pin_target_cpu(worker_idx: Int) -> Int:
     comptime if CompilationTarget.is_linux():
         var buf = alloc(Layout[UInt8](length=_CPUSET_BYTES)).unsafe_leak()
         unsafe_memset_zero(buf, _CPUSET_BYTES)
-        var rc = external_call[
-            "sched_getaffinity", c_int, c_int, c_size_t, _OpaquePtr
-        ](c_int(0), c_size_t(_CPUSET_BYTES), buf)
+        var rc = libc.sched_getaffinity(c_int(0), c_size_t(_CPUSET_BYTES), buf)
         var allowed = List[Int]()
         if rc == c_int(0):
             for cpu in range(_CPUSET_BYTES * 8):
@@ -215,7 +188,7 @@ def pin_target_cpu(worker_idx: Int) -> Int:
 @always_inline
 def current_thread_id() -> UInt64:
     """Return the OS thread id of the calling thread (pthread_self)."""
-    return external_call["pthread_self", UInt64]()
+    return libc.pthread_self()
 
 
 def num_cpus() -> Int:
@@ -223,16 +196,12 @@ def num_cpus() -> Int:
     comptime _SC_NPROCESSORS_ONLN_LINUX: c_int = 84
     comptime _SC_NPROCESSORS_ONLN_MACOS: c_int = 58
     comptime if CompilationTarget.is_linux():
-        var rc = external_call["sysconf", Int, c_int](
-            _SC_NPROCESSORS_ONLN_LINUX
-        )
+        var rc = Int(libc.sysconf(_SC_NPROCESSORS_ONLN_LINUX))
         if rc <= 0:
             return 1
         return rc
     else:
-        var rc = external_call["sysconf", Int, c_int](
-            _SC_NPROCESSORS_ONLN_MACOS
-        )
+        var rc = Int(libc.sysconf(_SC_NPROCESSORS_ONLN_MACOS))
         if rc <= 0:
             return 1
         return rc
