@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.16.5] - 2026-12-26
+
+### Changed
+
+- Calls C through the [`libc`](https://github.com/magmalake/libc.mojo) package, as proposed upstream in ehsanmok/flare#52, so flare can share a program with other libraries that call the same functions. An environment that takes flare from git needs `libc` too.
+- Pins json_mlake 0.6.6 and threads-mojo 0.8.0.
+
 ## [0.16.4] - 2026-12-25
 
 ### Changed

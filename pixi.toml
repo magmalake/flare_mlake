@@ -3,12 +3,12 @@ authors = ["ehsanmok <ehsanmok@users.noreply.github.com>"]
 channels = ["https://conda.modular.com/max", "conda-forge"]
 name = "flare"
 platforms = ["osx-arm64", "linux-aarch64", "linux-64"]
-version = "0.16.4"
+version = "0.16.5"
 preview = ["pixi-build"]
 
 [package]
 name = "flare_mlake"
-version = "0.16.4"
+version = "0.16.5"
 
 [package.build]
 # Lower bound only, deliberately.
@@ -59,11 +59,14 @@ libdeflate       = ">=1.22,<2"     # HTTP: gzip encoder for Content-Encoding res
 # fixed upstream now; the org-consistency one is what remains.) Pinned at
 # json_mlake's port to the same Mojo release; recipe.yaml builds flare.mojoc
 # against the same commit.
-json_mlake       = { git = "https://github.com/magmalake/json_mlake.git", rev = "f485474fc44df62356b3fa7f0fc8c1acbe63d87c" }
+json_mlake       = { git = "https://github.com/magmalake/json_mlake.git", rev = "f712c30fab9c692c0426ffde28c51accbb395800" }
 # flare's threading is an adapter over threads.mojo (flare/runtime/_thread.mojo)
 # rather than its own pthread binding, so `threads` has to be importable to
 # compile flare at all. Pinned at threads' port to the same Mojo release.
-threads-mojo     = { git = "https://github.com/magmalake/threads.mojo.git", rev = "d75b7b6b69eea084b1b86239c704f93cc6d13a13" }
+threads-mojo     = { git = "https://github.com/magmalake/threads.mojo.git", rev = "e74bff7fef4929770a0bcc59cb781c7fe65f64aa" }
+# The C declarations flare, json and threads share: Mojo accepts one signature
+# per C function in a program.
+libc             = { git = "https://github.com/magmalake/libc.mojo.git", rev = "b45deb4b678e0a38c4a07da2bac9bcc454733395" }
 
 # g++ is a BUILD-time dep on Linux: the activation scripts
 # (flare/tls/ffi/build.sh, flare/http/ffi/build.sh) invoke g++ to compile
